@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import type { PublicRoom } from '@wii-cuite/shared';
+import { call, getSocket } from '../common/socket.ts';
+import { Lobby } from './Lobby.tsx';
+import { OrderStage } from './OrderStage.tsx';
+import './tv.css';
+
+const HOST_KEY = 'wii-cuite:host';
+
+interface HostSession { code: string; hostToken: string }
+
+function loadHost(): HostSession | null {
+  try { return JSON.parse(localStorage.getItem(HOST_KEY) ?? 'null'); } catch { return null; }
+}
+
+export default function TvApp() {
+  // Un Mac rechargé reprend automatiquement sa salle (jeton d'administration local).
+  const [session, setSession] = useState<HostSession | null>(loadHost);
+  const [room, setRoom] = useState<PublicRoom | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [connected, setConnected] = useState(true);
+
+  useEffect(() => {
+    const s = getSocket();
+    const onState = (r: PublicRoom) => setRoom((prev) => (prev && prev.code === r.code && prev.version > r.version ? prev : r));
+    const onDisc = () => setConnected(false);
+    s.on('room:state', onState);
+    s.on('disconnect', onDisc);
+    return () => { s.off('room:state', onState); s.off('disconnect', onDisc); };
+  }, []);
+
+  // Rattachement automatique à la salle après un rechargement du Mac ou une coupure.
+  useEffect(() => {
+    if (!session) return;
+    const s = getSocket();
+    const attach = async () => {
+      setConnected(true);
+      const r = await call('host:attach', session);
+      if (!r.ok) { setError(r.error); localStorage.removeItem(HOST_KEY); setSession(null); setRoom(null); }
+    };
+    s.on('connect', attach);
+    if (s.connected) attach();
+    return () => { s.off('connect', attach); };
+  }, [session]);
+
+  const create = async () => {
+    setError(null);
+    const r = await call<{ code: string; hostToken: string }>('host:create');
+    if (!r.ok) return setError(r.error);
+    setRoom(null);
+    const sess = { code: r.code, hostToken: r.hostToken };
+    localStorage.setItem(HOST_KEY, JSON.stringify(sess));
+    setSession(sess);
+  };
+
+  if (session && !room) return <div className="tv"><div className="tv-home"><div className="tag">Connexion à la salle {session.code}…</div></div></div>;
+  if (!session || !room) {
+    return (
+      <div className="tv">
+        <Clouds />
+        <div className="tv-home">
+          <div>
+            <div className="logo"><span className="w">Wii</span><span className="c">Cuite</span></div>
+            <div className="tag">Le jeu de plateau de l’apéro · 2 à 6 joueurs</div>
+            <button className="btn primary" onClick={create}>Créer une partie</button>
+            {error && <p className="net-warning" style={{ marginTop: '1em' }}>{error}</p>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="tv">
+      {!connected && <div className="conn-lost">Connexion au serveur perdue… reconnexion en cours</div>}
+      {room.phase === 'lobby' ? (
+        <>
+          <Clouds />
+          <Lobby room={room} onNewGame={create} />
+        </>
+      ) : (
+        <OrderStage room={room} onNewGame={create} />
+      )}
+    </div>
+  );
+}
+
+function Clouds() {
+  return (
+    <div className="clouds" aria-hidden>
+      {[[8, 14, 160, 0], [22, 30, 220, -20], [12, 60, 180, -40], [30, 80, 140, -12]].map(([top, , w, delay], i) => (
+        <span key={i} style={{ top: `${top}%`, width: w, height: w! / 3.2, animationDelay: `${delay}s`, animationDuration: `${50 + i * 12}s` }} />
+      ))}
+    </div>
+  );
+}

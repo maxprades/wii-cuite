@@ -1,0 +1,97 @@
+import { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
+import { getAvatar, type PublicRoom } from '@wii-cuite/shared';
+import { AvatarThumb } from '../common/AvatarThumb.tsx';
+import { call, newActionId } from '../common/socket.ts';
+
+interface NetConfig { publicUrl: string | null; lanUrl: string | null }
+
+const isLocalHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
+
+/**
+ * Adresse à encoder dans le QR code :
+ * 1. PUBLIC_URL configurée côté serveur (tunnel HTTPS, hébergement) ;
+ * 2. sinon l'adresse par laquelle le Mac a ouvert la page, si ce n'est pas localhost ;
+ * 3. sinon l'adresse du Mac sur le Wi-Fi local (mode développement uniquement).
+ */
+function useJoinBase() {
+  const [cfg, setCfg] = useState<NetConfig | null>(null);
+  useEffect(() => { fetch('/api/config').then((r) => r.json()).then(setCfg).catch(() => setCfg({ publicUrl: null, lanUrl: null })); }, []);
+  return useMemo(() => {
+    if (!cfg) return null;
+    if (cfg.publicUrl) return { base: cfg.publicUrl, mode: 'internet' as const };
+    const here = window.location;
+    if (!isLocalHost(here.hostname)) return { base: here.origin, mode: here.protocol === 'https:' ? ('internet' as const) : ('lan' as const) };
+    // En développement, Vite (5173) relaie le serveur : le téléphone doit viser le même port que le Mac.
+    const lan = cfg.lanUrl ? cfg.lanUrl.replace(/:\d+$/, `:${here.port || 80}`) : here.origin;
+    return { base: lan, mode: 'lan' as const };
+  }, [cfg]);
+}
+
+export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => void }) {
+  const join = useJoinBase();
+  const url = join ? `${join.base}/j/${room.code}` : '';
+  const [qr, setQr] = useState('');
+  const [startError, setStartError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    QRCode.toDataURL(url, { margin: 1, width: 600, errorCorrectionLevel: 'M', color: { dark: '#1d2433', light: '#ffffff' } }).then(setQr);
+  }, [url]);
+
+  const ready = room.players.filter((p) => p.ready).length;
+  const n = room.players.length;
+  const canStart = n >= room.limits.min && ready === n;
+  const why = n < room.limits.min
+    ? `Il faut au moins ${room.limits.min} joueurs`
+    : ready < n ? `${n - ready} joueur${n - ready > 1 ? 's' : ''} pas encore prêt${n - ready > 1 ? 's' : ''}` : `${n} joueurs prêts !`;
+
+  const start = async () => {
+    setStartError(null);
+    const r = await call('host:start', { actionId: newActionId() });
+    if (!r.ok) setStartError(r.error);
+  };
+  const kick = (id: string) => call('host:kick', { playerId: id });
+
+  return (
+    <div className="lobby">
+      <header>
+        <div className="logo"><span className="w">Wii</span><span className="c">Cuite</span></div>
+        <div className="hint">Scanne le QR code avec ton téléphone pour rejoindre <button className="btn ghost small" onClick={onNewGame}>Nouvelle salle</button></div>
+      </header>
+
+      <section className="panel join-card">
+        <h2>Rejoindre la partie</h2>
+        <div className="qr">{qr && <img src={qr} alt={`QR code vers ${url}`} />}</div>
+        <div className="or">ou va sur <span className="url">{join ? `${join.base}/rejoindre` : '…'}</span> et tape :</div>
+        <div className="room-code" aria-label={`Code de salle ${room.code}`}>{room.code.split('').map((c, i) => <span key={i}>{c}</span>)}</div>
+        {join?.mode === 'lan' && (
+          <div className="net-warning">Mode Wi-Fi local : les téléphones doivent être sur le même Wi-Fi que le Mac. Pour jouer en 4G/5G, lance <code>npm run internet</code>.</div>
+        )}
+        {join?.mode === 'internet' && <div className="net-ok">Adresse publique HTTPS : Wi-Fi et 4G/5G acceptés.</div>}
+      </section>
+
+      <section className="players">
+        {Array.from({ length: room.limits.max }, (_, i) => {
+          const p = room.players[i];
+          if (!p) return <div key={`e${i}`} className="slot empty"><div className="n">{i + 1}</div><div>Place libre</div></div>;
+          const av = getAvatar(p.avatarId);
+          return (
+            <div key={p.id} className="slot panel pop">
+              <span className={`dot ${p.connected ? '' : 'off'}`} title={p.connected ? 'Connecté' : 'Déconnecté'} />
+              <button className="kick" onClick={() => kick(p.id)} title={`Retirer ${p.name}`} aria-label={`Retirer ${p.name}`}>✕</button>
+              <AvatarThumb id={p.avatarId} size={150} mood={p.ready ? 'happy' : 'idle'} />
+              <div className="name">{p.name}</div>
+              <div className="avname">{av?.nom}</div>
+              <div className={`state ${p.ready ? 'ready' : ''}`}>{p.ready ? 'Prêt !' : p.connected ? 'Se prépare…' : 'Hors ligne'}</div>
+            </div>
+          );
+        })}
+      </section>
+
+      <footer>
+        <span className="why">{startError ?? why}</span>
+        <button className="btn primary" disabled={!canStart} onClick={start}>Lancer la partie</button>
+      </footer>
+    </div>
+  );
+}

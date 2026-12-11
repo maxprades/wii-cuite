@@ -1,0 +1,58 @@
+:root {
+  --ink: #1d2433;
+  --sky1: #7fd3ff;
+  --sky2: #2aa7e0;
+  --sea: #0f7fc2;
+  --sand: #ffe7a8;
+  --leaf: #3dbb5a;
+  --sun: #ffcc33;
+  --coral: #ff6b6b;
+  --white: #ffffff;
+  --panel: rgba(255, 255, 255, 0.92);
+  --q-red: #e8453c;
+  --q-blue: #2e7de1;
+  --q-green: #2fb456;
+  --q-yellow: #f5b400;
+  font-family: 'Nunito Variable', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.boot { display: grid; place-items: center; height: 100%; font-weight: 900; font-size: 32px; color: #fff; background: var(--sky2); }
+
+/* ---------- Logo ---------- */
+.logo { font-weight: 900; letter-spacing: -0.02em; line-height: .9; display: inline-flex; gap: .18em; align-items: baseline; }
+.logo .w { color: #fff; text-shadow: 0 .06em 0 #1677b8, 0 .12em .2em rgba(0,0,0,.25); -webkit-text-stroke: .025em #1677b8; }
+.logo .c { color: var(--sun); text-shadow: 0 .06em 0 #c9541b, 0 .12em .2em rgba(0,0,0,.25); -webkit-text-stroke: .025em #c9541b; transform: rotate(-4deg); display: inline-block; }
+
+/* ---------- Boutons façon console ---------- */
+.btn {
+  border: 0; border-radius: 999px; padding: .7em 1.6em; font-weight: 900; font-size: 1.1em;
+  background: linear-gradient(#fff, #dfeefa); box-shadow: 0 .25em 0 #9dbfd8, 0 .4em 1em rgba(0,0,0,.18), inset 0 2px 0 #fff;
+  transition: transform .08s, box-shadow .08s, filter .15s;
+}
+.btn:active:not(:disabled) { transform: translateY(.2em); box-shadow: 0 .05em 0 #9dbfd8, 0 .1em .4em rgba(0,0,0,.18); }
+.btn:disabled { filter: grayscale(.8) opacity(.6); cursor: not-allowed; }
+.btn.primary { background: linear-gradient(#5be07a, #26a948); color: #fff; box-shadow: 0 .25em 0 #157a30, 0 .4em 1em rgba(0,0,0,.2), inset 0 2px 0 rgba(255,255,255,.5); text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+.btn.primary:active:not(:disabled) { box-shadow: 0 .05em 0 #157a30; }
+.btn.sun { background: linear-gradient(#ffe066, #ffb400); box-shadow: 0 .25em 0 #c27c00, 0 .4em 1em rgba(0,0,0,.2), inset 0 2px 0 rgba(255,255,255,.6); }
+.btn.ghost { background: rgba(255,255,255,.35); box-shadow: none; color: #fff; font-weight: 800; }
+.btn.small { font-size: .85em; padding: .45em 1em; }
+
+/* ---------- Avatars ---------- */
+.avatar-thumb { overflow: visible; }
+.avatar-thumb.mood-idle .av-head { transform-origin: 50% 60%; animation: av-bob 2.4s ease-in-out infinite; }
+.avatar-thumb.mood-idle .av-body { transform-origin: 50% 100%; animation: av-squash 2.4s ease-in-out infinite; }
+.avatar-thumb.mood-happy .av-head, .avatar-thumb.mood-happy .av-body { transform-origin: 50% 100%; animation: av-jump .7s cubic-bezier(.3,1.6,.5,1) infinite alternate; }
+.avatar-thumb .av-eyes { transform-origin: 50% 38%; transform-box: fill-box; animation: av-blink 4.2s infinite; }
+@keyframes av-bob { 0%,100% { transform: rotate(-4deg) translateY(0); } 50% { transform: rotate(5deg) translateY(-2px); } }
+@keyframes av-squash { 0%,100% { transform: scale(1, 1); } 50% { transform: scale(1.04, .97); } }
+@keyframes av-jump { from { transform: translateY(0) scale(1.05, .95); } to { transform: translateY(-10px) scale(.97, 1.04); } }
+@keyframes av-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-thumb *, .avatar-thumb { animation: none !important; }
+  .anim { animation: none !important; transition: none !important; }
+}
