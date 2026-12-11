@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AVATARS, FAMILY_LABELS, getAvatar, roomCodeSchema, type AvatarFamily, type PublicRoom } from '@wii-cuite/shared';
+import { AVATARS, FAMILY_LABELS, getAvatar, roomCodeSchema, type AvatarFamily, type PrivateView, type PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
 import { call, getSocket, newActionId } from '../common/socket.ts';
 import { BoardScreen } from './BoardScreen.tsx';
+import { PauseBanner, SheetPanel } from './SheetPanel.tsx';
 import './phone.css';
 
 const tokenKey = (code: string) => `wii-cuite:player:${code}`;
@@ -22,6 +23,8 @@ export default function PhoneApp() {
   const [online, setOnline] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  // Projection privée : seulement mes fiches, envoyées à mon téléphone seul.
+  const [priv, setPriv] = useState<{ view: PrivateView; offset: number } | null>(null);
 
   useEffect(() => {
     const s = getSocket();
@@ -32,11 +35,13 @@ export default function PhoneApp() {
     };
     const onDisc = () => setOnline(false);
     const onConn = () => setOnline(true);
+    const onPrivate = (view: PrivateView) => setPriv({ view, offset: view.serverNow - Date.now() });
+    s.on('player:private', onPrivate);
     s.on('room:state', onState);
     s.on('player:removed', onRemoved);
     s.on('disconnect', onDisc);
     s.on('connect', onConn);
-    return () => { s.off('room:state', onState); s.off('player:removed', onRemoved); s.off('disconnect', onDisc); s.off('connect', onConn); };
+    return () => { s.off('player:private', onPrivate); s.off('room:state', onState); s.off('player:removed', onRemoved); s.off('disconnect', onDisc); s.off('connect', onConn); };
   }, [code]);
 
   // Reprise automatique : après un rafraîchissement, une mise en veille ou une coupure réseau.
@@ -59,10 +64,13 @@ export default function PhoneApp() {
   }, [resume]);
 
   const meP = room?.players.find((p) => p.id === me);
+  const mySheets = priv && priv.view.playerId === me ? priv.view.sheets : [];
 
   return (
     <div className="phone">
       {!online && <div className="offline">Connexion perdue… on se reconnecte</div>}
+      {screen === 'room' && room && meP && room.phase !== 'lobby' && <PauseBanner room={room} me={meP.id} />}
+      {screen === 'room' && meP && mySheets.length > 0 && <SheetPanel sheets={mySheets} offset={priv!.offset} />}
       {screen === 'code' && <CodeScreen onCode={(c) => { setCode(c); window.history.replaceState(null, '', `/j/${c}`); setScreen('profile'); }} />}
       {screen === 'profile' && code && (
         <ProfileScreen code={code} notice={notice} onJoined={(id) => { setMe(id); setNotice(null); setScreen('room'); }} />

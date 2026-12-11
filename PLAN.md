@@ -150,6 +150,7 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 |---|---|---|
 | 1. Connexion Mac + téléphones, action commune | **Validé par Maxime** | 11/12/2026 |
 | 2. L’île 3D et les déplacements | **Validé par Maxime** | 11/12/2026 |
+| 3. Moteur commun : pause, Passer, fiches, reconnexion, sauvegarde | **Validé par Maxime** | 11/12/2026 |
 
 ### Bloc 1 — ce qui est en place
 - Salle avec code de 4 lettres (sans I ni O), QR code, saisie manuelle du code, 2 à 6 joueurs, 7ᵉ refusé, nouveaux venus refusés après le lancement.
@@ -183,3 +184,17 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 - Si le téléphone du joueur actif est hors ligne, la partie l'attend : la commande Passer arrive au bloc 4.
 - Partie en mémoire du serveur : un redémarrage du serveur la perd (persistance au bloc 3).
 - Pions = figurines provisoires du bloc 1 (avatars définitifs au bloc 6).
+
+### Bloc 3 — ce qui est en place
+- Regroupe le moteur commun prévu aux blocs 2 et 4 du découpage initial : pause, Passer, fiches, reconnexion complète, sauvegarde.
+- Points et fiches séparés (`shared/src/engine/ledger.ts`) : points de jeu jamais plafonnés, une fiche par attribution, plafond par personne et par résolution (10 au maximum, réductible), mode points seuls. Point d'entrée unique `room.award(résolution, attributions)` pour les cases, mini-jeux et événements à venir.
+- Pause générale tant qu'une fiche attend, pause manuelle distincte ; le temps de jeu est figé puis décalé à la reprise (chaque animation garde son temps restant).
+- Passer côté serveur : il vise l'étape affichée sur le Mac (identifiant d'étape), refuse une étape déjà passée, et se réarme après 0,7 s côté Mac.
+- Fiche personnelle sur le téléphone (panneau prioritaire, fond pulsé désactivable, temps écoulé), bandeau de pause, projection privée envoyée au seul destinataire.
+- Sauvegarde : un instantané JSON par salle (`.data/rooms/`), écrit à chaque changement, avec la mémoire des actions déjà jouées et un journal technique de 150 lignes ; rechargé au démarrage, le temps d'arrêt compte comme une pause.
+- Réglage avant partie sur le Mac : gorgées facultatives (plafond 1 à 10) ou points seuls.
+
+### Limites connues du bloc 3
+- Aucune case ni aucun mini-jeu ne crée encore de fiche : bouton « Démo fiches » avec `WII_DEMO=1` pour essayer.
+- Les points apparaissent dans le classement du Mac mais ne servent encore à rien (ils serviront aux mini-jeux et aux bilans).
+- En mode Internet, un redémarrage relance un tunnel avec une nouvelle adresse : le Mac retrouve sa partie, les téléphones doivent rouvrir le nouveau lien (leur identité est conservée sur le téléphone).

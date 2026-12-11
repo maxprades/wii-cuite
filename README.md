@@ -63,6 +63,16 @@ Un téléphone rafraîchi ou mis en veille retrouve sa place automatiquement. Un
 
 Les effets des cases (pièges, défis, mini-jeux…) arrivent aux blocs suivants : pour l'instant le Mac annonce seulement la case d'arrivée.
 
+## Pause, Passer et fiches (bloc 3)
+
+- **Pause / Reprendre** (en bas à gauche du Mac) fige tout : pions, dé, annonces. Les téléphones affichent un bandeau « Pause ». Reprendre relance chaque animation avec son temps restant.
+- **Passer** traite uniquement l'étape qui bloque, écrite sous le bouton : fiche la plus ancienne, dé d'un joueur absent (tiré pour lui), choix de chemin bloqué (Chemin 1, le plus prudent), animation ou annonce écourtée, affichage de l'ordre ou survol de l'île. Un double clic ne passe jamais deux étapes.
+- **Fiches personnelles** : chaque attribution arrive sur le téléphone concerné (quantité, origine, motif, temps écoulé, **Valider** / **Passer**, fond rouge qui pulse doucement, désactivable). Une fiche à la fois ; la partie fait une pause générale jusqu'à ce que toutes les fiches du lot soient traitées. Valider et Passer ont exactement le même effet sur la partie.
+- **Réglage avant partie** (salon du Mac) : *Gorgées facultatives* avec un plafond de 1 à 10 par personne et par résolution, ou *Points seuls* (aucune fiche). Les points de jeu restent toujours comptés en entier (un gain de 108 reste 108 points, la fiche est plafonnée à 10).
+- **Sauvegarde** : chaque partie est enregistrée dans `.data/rooms/` (un fichier par salle, avec un court journal technique). Si le serveur s'arrête, relancez-le : le Mac et les téléphones se reconnectent seuls et la partie reprend où elle en était (le temps d'arrêt compte comme une pause). Les salles inactives expirent (2 h au salon, 12 h en partie).
+
+Aucune case ni aucun mini-jeu ne distribue encore de fiches (ça arrive avec les blocs suivants). Pour les essayer dès maintenant, lancez le serveur avec `WII_DEMO=1` (par exemple `WII_DEMO=1 npm run internet`) : un bouton **Démo fiches** apparaît sur le Mac pendant la partie. Il envoie 8 puis 5 au premier joueur (la seconde fiche est réduite à 2 par le plafond de 10) et 2 à chacun des autres.
+
 ## Développement
 
 ```bash
@@ -72,7 +82,7 @@ npm run typecheck  # vérification TypeScript
 npm run e2e        # 7 navigateurs indépendants (1 Mac + 6 téléphones) + scénario à 2 + partie complète sur l'île
 ```
 
-Variables réservées aux tests : `WII_SEED=7` (dés reproductibles) et `WII_SPEED=2.5` (animations du plateau accélérées). Ne pas les utiliser pour jouer.
+Variables réservées aux tests : `WII_SEED=7` (dés reproductibles) et `WII_SPEED=2.5` (animations du plateau accélérées). Ne pas les utiliser pour jouer. `WII_DEMO=1` affiche le bouton « Démo fiches ». `WII_DATA_DIR` change le dossier des sauvegardes (par défaut `.data/rooms`).
 
 `npm run e2e` utilise Chromium de Playwright (`npx playwright install chromium`) ou un Chrome existant via `CHROME_PATH=/chemin/vers/chrome`. Les captures sont écrites dans `docs/captures/`.
 
@@ -81,7 +91,9 @@ Variables réservées aux tests : `WII_SEED=7` (dés reproductibles) et `WII_SPE
 ```
 shared/   règles pures, catalogue des 30 avatars, schémas zod et contrats d'échange
           board/ : carte de l'île (graphe de cases), déplacements, risque, machine à états du plateau
-server/   Express + Socket.IO : salles, autorité des règles, aléatoire, reconnexion
+          engine/ : points, fiches d'attribution et plafond
+server/   Express + Socket.IO : salles, autorité des règles, aléatoire, reconnexion,
+          pause / Passer, sauvegarde des parties sur disque (store.ts)
 client/   Vite + React : écran Mac (src/tv, scène 3D React Three Fiber) et téléphone (src/phone, sans 3D)
 e2e/      parcours Playwright multi-navigateurs
 ```
@@ -96,6 +108,9 @@ e2e/      parcours Playwright multi-navigateurs
 6. Sur l'île : jouer quelques tours, vérifier que le pion avance du bon nombre de cases et que la caméra suit seule.
 7. À une bifurcation : le téléphone n'affiche que deux boutons, le Mac les longueurs et risques ; verrouiller puis réveiller le téléphone à ce moment : les deux boutons reviennent.
 8. Recharger le Mac (Cmd+R) pendant un déplacement : la partie reprend au même endroit, sans relancer le dé.
+9. Bloc 3, avec `WII_DEMO=1 npm run internet` : sur l'île, **Pause** sur le Mac, essayer de lancer le dé (refusé), **Reprendre**.
+10. **Démo fiches** : chaque téléphone affiche sa fiche ; verrouiller un téléphone puis le réveiller : sa fiche est toujours là. Valider sur l'un, Passer sur l'autre, et utiliser **Passer** du Mac pour le troisième.
+11. Pendant une partie, arrêter le serveur (Ctrl+C dans le Terminal) puis le relancer avec la même commande : le Mac et les téléphones reviennent seuls dans la partie. En mode Internet, l'adresse du tunnel change à chaque lancement : il faut alors rouvrir le lien sur les téléphones (le Mac retrouve sa partie tout seul).
 
 ## Vérifications faites (bloc 1)
 
@@ -121,4 +136,20 @@ e2e/      parcours Playwright multi-navigateurs
 | Caméra 100 % automatique (critère 43) | aucune commande de caméra dans le code, vérifié sur les captures | OK |
 | Sur vrai Mac + vrai téléphone en 4G | procédure ci-dessus | à faire sur matériel |
 
-Captures : [docs/captures](docs/captures) (bloc 1) et [docs/captures/bloc2](docs/captures/bloc2).
+## Vérifications faites (bloc 3)
+
+| Vérification | Comment | Résultat |
+|---|---|---|
+| Fiches : une par attribution, plafond 10 par personne et par résolution (même sur plusieurs essais), plafond réductible, points jamais plafonnés (critères 29, 33) | `npm test` | OK |
+| Mode points seuls : aucune fiche, aucune pause | `npm test` | OK |
+| Plusieurs personnes et plusieurs fiches : la partie attend tout le monde, une fiche à la fois (critères 35, 36) | `npm test` + `npm run e2e` | OK |
+| Valider et Passer ont le même effet, double appui sans double règlement (critères 37, 39) | `npm test` + `npm run e2e` | OK |
+| Pause manuelle distincte : elle reste après les fiches, Reprendre ne valide aucune fiche (critère 38) | `npm test` + `npm run e2e` | OK |
+| Gel des animations pendant une pause, reprise avec le temps restant | `npm test` | OK |
+| Passer : fiche courante, dé d'un absent, chemin prudent, animation, étape déjà passée refusée (critère 40) | `npm test` + `npm run e2e` | OK |
+| Téléphone rechargé : il retrouve sa fiche restante (critère 41) | `npm test` + `npm run e2e` | OK |
+| Arrêt puis relance du serveur en pleine partie : Mac et téléphones reviennent seuls, rien n'est rejoué (critère 42) | `npm test` + `npm run e2e` | OK |
+| Parcours blocs 1 et 2 toujours verts | `npm run e2e` | OK |
+| Sur vrai Mac + vrais téléphones | procédure ci-dessus (étapes 9 à 11) | à faire sur matériel |
+
+Captures : [docs/captures](docs/captures) (bloc 1), [docs/captures/bloc2](docs/captures/bloc2) et [docs/captures/bloc3](docs/captures/bloc3).

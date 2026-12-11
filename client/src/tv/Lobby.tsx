@@ -89,9 +89,33 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
       </section>
 
       <footer>
+        <DrinkSettings room={room} />
         <span className="why">{startError ?? why}</span>
         <button className="btn primary" disabled={!canStart} onClick={start}>Lancer la partie</button>
       </footer>
+    </div>
+  );
+}
+
+/** Réglage avant partie : attributions facultatives (avec plafond) ou mode points seuls. */
+function DrinkSettings({ room }: { room: PublicRoom }) {
+  const { drinkMode, cap } = room.settings;
+  const set = (change: Partial<PublicRoom['settings']>) => call('host:settings', { drinkMode, cap, ...change });
+  return (
+    <div className="lobby-settings" aria-label="Attributions">
+      <span>Attributions</span>
+      <div className="seg" role="radiogroup">
+        <button role="radio" aria-checked={drinkMode === 'drinks'} className={drinkMode === 'drinks' ? 'on' : ''} onClick={() => set({ drinkMode: 'drinks' })}>Gorgées facultatives</button>
+        <button role="radio" aria-checked={drinkMode === 'points'} className={drinkMode === 'points' ? 'on' : ''} onClick={() => set({ drinkMode: 'points' })}>Points seuls</button>
+      </div>
+      {drinkMode === 'drinks' && (
+        <label title="Maximum par personne pour une même résolution">
+          max{' '}
+          <select value={cap} onChange={(e) => set({ cap: Number(e.target.value) })} aria-label="Plafond par résolution">
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      )}
     </div>
   );
 }

@@ -11,9 +11,11 @@ export interface Live {
   board: PublicBoard;
   /** Décalage horloge serveur − horloge locale. */
   offset: number;
+  /** Heure serveur figée pendant une pause : pions, dé et animations s'arrêtent net. */
+  frozenAt: number | null;
 }
 
-const serverTime = (live: Live) => Date.now() + live.offset;
+const serverTime = (live: Live) => live.frozenAt ?? Date.now() + live.offset;
 const FIG_SCALE = 0.62;
 
 /** Où se trouve un pion à l'instant t : sur sa case, ou en plein saut pendant l'animation. */
