@@ -26,11 +26,11 @@ describe('reconnexion complète et reprise après redémarrage du serveur (Socke
     await app.listen();
     const mac = client();
     const { code, hostToken } = await call(mac, 'host:create');
-    const [p1, p2] = [client(), client()];
-    const j1 = await call(p1, 'player:join', { code, name: 'Alice', avatarId: 'petit-patron' });
-    const j2 = await call(p2, 'player:join', { code, name: 'Bob', avatarId: 'humain-grenouille' });
-    await call(p1, 'player:ready', { ready: true });
-    await call(p2, 'player:ready', { ready: true });
+    const [sa, sb] = [client(), client()];
+    const ja = await call(sa, 'player:join', { code, name: 'Alice', avatarId: 'petit-patron' });
+    const jb = await call(sb, 'player:join', { code, name: 'Bob', avatarId: 'humain-grenouille' });
+    await call(sa, 'player:ready', { ready: true });
+    await call(sb, 'player:ready', { ready: true });
     expect((await call(mac, 'host:start', { actionId: aid() })).ok).toBe(true);
 
     // Passer, étape par étape : les deux lancers d'ordre, l'affichage de l'ordre, l'intro.
@@ -41,19 +41,24 @@ describe('reconnexion complète et reprise après redémarrage du serveur (Socke
       state = app.registry.get(code)!.publicView();
     }
     expect(state.board?.step).toBe('roll');
+    // Les dés de l'ordre sont aléatoires : p1 = premier joueur (celui qui reçoit 8 puis 5), p2 = second.
+    const aliceFirst = state.board!.order[0] === ja.playerId;
+    const [p1, p2] = aliceFirst ? [sa, sb] : [sb, sa];
+    const [j1, j2] = aliceFirst ? [ja, jb] : [jb, ja];
+    const [first, second] = aliceFirst ? ['Alice', 'Bob'] : ['Bob', 'Alice'];
 
     // Fiches de démonstration : Alice en a deux (8 puis 2 à cause du plafond), Bob une.
     const gotSheets = until<PrivateView>(p1, 'player:private', (v) => v.sheets.length === 2);
     expect((await call(mac, 'host:demo', { actionId: aid() })).ok).toBe(true);
     const v1 = await gotSheets;
     expect(v1.sheets.map((s) => s.amount)).toEqual([8, 2]);
-    expect(v1.sheets[1]!.origin.name).toBe('Bob');
+    expect(v1.sheets[1]!.origin.name).toBe(second);
 
-    // Alice valide la première, double appui compris.
-    const first = v1.sheets[0]!.id;
+    // Le premier joueur valide sa première fiche, double appui compris.
+    const firstSheet = v1.sheets[0]!.id;
     const [a, b] = await Promise.all([
-      call(p1, 'player:sheet', { sheetId: first, decision: 'validated' }),
-      call(p1, 'player:sheet', { sheetId: first, decision: 'validated' }),
+      call(p1, 'player:sheet', { sheetId: firstSheet, decision: 'validated' }),
+      call(p1, 'player:sheet', { sheetId: firstSheet, decision: 'validated' }),
     ]);
     expect([a.status, b.status]).toEqual(['validated', 'validated']);
 
@@ -77,24 +82,24 @@ describe('reconnexion complète et reprise après redémarrage du serveur (Socke
     expect(ms.version).toBeGreaterThan(versionBefore);
     expect(ms.phase).toBe('board');
     expect(ms.pause.sheets.map((s) => s.count)).toEqual([1, 1]);
-    expect(ms.players.map((p) => p.points)).toEqual([13, 2]);
+    const pts = (r: PublicRoom) => Object.fromEntries(r.players.map((p) => [p.name, p.points]));
+    expect(pts(ms)).toEqual({ [first]: 13, [second]: 2 });
 
     const p2b = client();
     const bobView = until<PrivateView>(p2b, 'player:private', () => true);
     expect((await call(p2b, 'player:resume', { code, token: j2.token })).ok).toBe(true);
     const bob = await bobView;
     expect(bob.sheets).toHaveLength(1);
-    // Le dé est refusé tant que la pause de fiches dure.
     expect((await call(p2b, 'player:sheet', { sheetId: bob.sheets[0]!.id, decision: 'skipped' })).status).toBe('skipped');
 
-    // L'hôte passe la dernière fiche d'Alice (hors ligne) : la partie repart.
+    // L'hôte passe la dernière fiche du premier joueur (hors ligne) : la partie repart.
     const s2 = app.registry.get(code)!.publicView();
-    expect(s2.skip!.label).toBe('fiche de Alice');
+    expect(s2.skip!.label).toBe(`fiche de ${first}`);
     await call(mac2, 'host:skip', { actionId: aid(), target: s2.skip!.target });
     const after = app.registry.get(code)!.publicView();
     expect(after.pause.frozenAt).toBeNull();
     expect(after.board!.step).toBe('roll');
-    expect(after.players.map((p) => p.points)).toEqual([13, 2]);
+    expect(pts(after)).toEqual({ [first]: 13, [second]: 2 });
     await app.close();
   }, 20_000);
 });
