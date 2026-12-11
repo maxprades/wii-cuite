@@ -149,7 +149,7 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 
 | Bloc | État | Date |
 |---|---|---|
-| 1. Connexion Mac + téléphones, action commune | **Livré, en attente de validation** | 11/12/2026 |
+| 1. Connexion Mac + téléphones, action commune | **Validé par Maxime** | 11/12/2026 |
 
 ### Bloc 1 — ce qui est en place
 - Salle avec code de 4 lettres (sans I ni O), QR code, saisie manuelle du code, 2 à 6 joueurs, 7ᵉ refusé, nouveaux venus refusés après le lancement.
