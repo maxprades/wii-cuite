@@ -1,0 +1,69 @@
+/* ---------- Plateau de l'île (écran Mac) ---------- */
+.board-stage .labels .btag { position: absolute; left: 0; top: 0; will-change: transform; text-align: center; white-space: nowrap; pointer-events: none; }
+.btag .n { display: inline-block; background: #fff; border-radius: 999px; padding: .05em .65em; font-weight: 900; font-size: 15px; border: 3px solid var(--c, #2aa7e0); box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+.btag.active .n { font-size: 21px; padding: .1em .8em; background: var(--c); color: #fff; border-color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.btag.path-tag { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--c); color: #fff; border: 4px solid #fff; border-radius: 1em; padding: .35em .9em; box-shadow: 0 .2em 0 rgba(0,0,0,.25), 0 .4em 1em rgba(0,0,0,.2); text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.btag.path-tag b { font-size: 24px; font-weight: 900; }
+.btag.path-tag span { font-size: 15px; font-weight: 800; }
+
+.turn-banner { position: absolute; top: 1.1em; left: 50%; transform: translateX(-50%); pointer-events: none; z-index: 3; }
+.turn-banner .title { font-size: 2.4em; font-weight: 900; color: #fff; padding: .15em .9em; border-radius: 999px; background: linear-gradient(#ffb43b, #ff7b22); border: 4px solid #fff; box-shadow: 0 .18em 0 #c24e0c, 0 .4em 1em rgba(0,0,0,.25); text-shadow: 0 3px 0 rgba(0,0,0,.2); white-space: nowrap; }
+.turn-banner .title.win { background: linear-gradient(#ffe066, #ffb400); box-shadow: 0 .18em 0 #c27c00, 0 .4em 1em rgba(0,0,0,.25); animation: wobble 1.4s ease-in-out infinite; }
+.turn-banner .who { display: flex; align-items: center; gap: .6em; background: #fff; border: 4px solid var(--c); border-radius: 999px; padding: .25em 1.3em .25em .4em; box-shadow: 0 .2em 0 rgba(0,0,0,.18), 0 .5em 1.2em rgba(0,0,0,.18); }
+.turn-banner .who .t { font-size: .9em; font-weight: 800; color: #6a7a90; }
+.turn-banner .who .n { font-size: 1.7em; font-weight: 900; color: var(--c); line-height: 1.05; white-space: nowrap; }
+
+.standings { position: absolute; top: 1.1em; left: 1.1em; padding: .5em; display: flex; flex-direction: column; gap: .3em; min-width: 15em; z-index: 3; }
+.standings .row { display: flex; align-items: center; gap: .5em; padding: .25em .6em .25em .3em; border-radius: .9em; border: 3px solid transparent; }
+.standings .row.on { border-color: var(--c); background: #fff; }
+.standings .row.off { opacity: .6; }
+.standings .rk { width: 1.6em; height: 1.6em; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 900; }
+.standings .info { display: flex; flex-direction: column; line-height: 1.1; }
+.standings .info b { font-size: 1.05em; }
+.standings .info small { color: #6a7a90; font-weight: 800; font-size: .8em; }
+.standings .offline-dot { margin-left: auto; font-size: .7em; font-weight: 900; color: #fff; background: #9aa7b5; padding: .1em .5em; border-radius: 999px; }
+
+.board-bottom { position: absolute; left: 50%; bottom: 1.4em; transform: translateX(-50%); display: flex; justify-content: center; z-index: 3; max-width: 92vw; }
+.hint-card { padding: .7em 1.6em; font-size: 1.5em; font-weight: 900; text-align: center; }
+.hint-card span { color: #ff7b22; }
+.hint-card .warn { color: var(--q-red); font-size: .7em; }
+.hint-card.pulse { animation: breathe 1.8s ease-in-out infinite; }
+@keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+.roll-card { display: flex; align-items: center; gap: .6em; padding: .4em 1.6em; font-size: 1.6em; font-weight: 900; }
+.roll-card b { font-size: 2.2em; color: #fff; background: var(--c, #ff7b22); min-width: 1.5em; text-align: center; border-radius: .35em; padding: 0 .25em; box-shadow: 0 .12em 0 rgba(0,0,0,.25); text-shadow: 0 3px 0 rgba(0,0,0,.2); }
+.roll-card b.small { font-size: 1.2em; padding: .1em .5em; }
+
+.board-bottom.side { left: auto; right: 1.1em; bottom: auto; top: 50%; transform: translateY(-50%); }
+.fork-card { padding: .9em 1em 1em; display: flex; flex-direction: column; gap: .7em; width: 21em; }
+.fork-head { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.fork-head b { font-size: 1.35em; font-weight: 900; line-height: 1.15; }
+.fork-head .fk { font-size: .85em; text-transform: uppercase; letter-spacing: .08em; color: #ff7b22; font-weight: 900; }
+.fork-head span { font-weight: 800; color: #6a7a90; }
+.fork-opts { display: grid; grid-template-columns: 1fr; gap: .7em; }
+.fork-opts .opt { border: 4px solid var(--c); border-radius: 1em; padding: .6em .9em; background: #fff; display: flex; flex-direction: column; gap: .3em; }
+.fork-opts .opt-title { font-size: 1.6em; font-weight: 900; color: var(--c); }
+.fork-opts .opt-title small { font-size: .55em; color: #6a7a90; font-weight: 800; margin-left: .3em; }
+.fork-opts .opt-line { display: flex; justify-content: space-between; font-size: 1.1em; font-weight: 800; }
+.fork-opts .lvl { padding: 0 .5em; border-radius: 999px; color: #fff; white-space: nowrap; }
+.fork-opts .opt-line span { white-space: nowrap; margin-right: .5em; }
+.fork-opts .lvl.faible { background: var(--q-green); }
+.fork-opts .lvl.moyen { background: var(--q-yellow); }
+.fork-opts .lvl.fort { background: var(--q-red); }
+.fork-opts .bar { height: .6em; border-radius: 999px; background: #eef2f6; overflow: hidden; }
+.fork-opts .bar i { display: block; height: 100%; background: var(--c); border-radius: 999px; }
+.fork-note { font-size: .85em; color: #6a7a90; font-weight: 700; text-align: center; }
+
+.landed-card { padding: .7em 1.6em; display: flex; flex-direction: column; align-items: center; gap: .2em; border: 4px solid var(--c); }
+.landed-card .kind { display: flex; align-items: center; gap: .4em; font-size: 2em; font-weight: 900; }
+.landed-card .kind i { width: 1em; height: 1em; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--c); }
+.landed-card .hint { font-weight: 800; color: #6a7a90; }
+.landed-card .bounce { font-weight: 900; color: #fff; background: var(--q-red); padding: .1em .8em; border-radius: 999px; }
+
+.victory-card { display: flex; align-items: center; gap: 1.2em; padding: .8em 1.6em; }
+.victory-card .big { font-size: 2em; font-weight: 900; }
+.victory-card .muted { color: #6a7a90; font-weight: 800; }
+.victory-card .btn { font-size: 1.3em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hint-card.pulse, .turn-banner .title.win { animation: none; }
+}

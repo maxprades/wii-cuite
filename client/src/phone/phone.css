@@ -69,3 +69,26 @@
 .spinner { width: 48px; height: 48px; border-radius: 50%; border: 6px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .me-strip { margin-top: auto; display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.85); border-radius: 999px; padding: 4px 18px 4px 6px; font-size: 18px; }
+
+/* ---------- Plateau ---------- */
+.board-phone { min-height: calc(100vh - 40px); }
+.board-me { align-self: stretch; justify-content: flex-start; border-radius: 22px; padding: 6px 14px 6px 6px; }
+.board-me > div { display: flex; flex-direction: column; line-height: 1.15; }
+.board-me small { color: #5d6d82; font-weight: 800; font-size: 13px; }
+.fork-screen { align-items: stretch; }
+.fork-sub { margin: -6px 0 4px; text-align: center; color: #fff; font-weight: 800; text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+.path-btn { border: 4px solid #fff; border-radius: 28px; min-height: 26vh; font-size: 40px; font-weight: 900; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.25); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: transform .08s, opacity .2s; }
+.path-btn small { font-size: 16px; font-weight: 800; }
+.path-btn.p1 { background: linear-gradient(#5aa2ff, #2e7de1); box-shadow: 0 8px 0 #1a56a3, 0 12px 24px rgba(0,0,0,.2); }
+.path-btn.p2 { background: linear-gradient(#ffa95c, #ff7b22); box-shadow: 0 8px 0 #c24e0c, 0 12px 24px rgba(0,0,0,.2); }
+.path-btn:active:not(:disabled) { transform: translateY(6px); }
+.path-btn:disabled:not(.sent) { opacity: .35; }
+.path-btn.sent { outline: 6px solid #ffe066; }
+.chosen { display: inline-block; margin: 4px 0; padding: 4px 14px; border-radius: 999px; color: #fff; font-weight: 900; font-size: 18px; }
+.chosen.p1 { background: #2e7de1; }
+.chosen.p2 { background: #ff7b22; }
+.small-place { font-size: 24px !important; }
+.who.playing .who-name { font-size: 28px; font-weight: 900; }
+.who.playing .doing { font-size: 20px; font-weight: 800; color: #5d6d82; }
+.next-me { text-align: center; color: #fff; font-weight: 900; font-size: 18px; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.victory .place { color: #c27c00; }

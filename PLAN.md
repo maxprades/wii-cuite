@@ -73,20 +73,19 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 - Mode Internet : URL publique HTTPS via tunnel, QR pointant vers cette URL, guide port/proxy/WebSocket.
 - Vérification : test Playwright avec 1 Mac + 2 téléphones en contextes séparés ; captures Mac et iPhone ; procédure de test sur ton Mac et ton téléphone en 4G.
 
-### Bloc 2 — Moteur de partie autoritaire
-- Machine à états explicite, séparée du rendu (salon, ordre, dé, déplacement, résolution, mini-jeu, fiches, victoire).
-- Actions avec identifiant unique, phase, version attendue ; mutations sérialisées par salle ; idempotence et accusés de réception.
-- Projections publiques (Mac) et privées (chaque téléphone).
-- Instantanés + reprise après redémarrage, reconnexion complète (téléphone réveillé, Mac rechargé).
-- Tirage de l'ordre au dé avec relances entre ex æquo uniquement.
-- Tests : critères 2, 4, 39, 41, 42.
-
-### Bloc 3 — L'île 3D et les déplacements
+### Bloc 2 — L'île 3D et les déplacements
 - Île en vraie 3D style premier Wii Party : plage → jungle → ruines → volcan → sommet, relief, escaliers, ponts, cascades, eau, textures rétro.
 - Carte dessinée (~60 déplacements), graphe de cases avec bifurcations à deux choix qui se rejoignent.
 - Dé 1–6, avancée case par case, arrêt à la bifurcation, dézoom automatique, repères Chemin 1/2 avec longueur et risque estimé (modèle documenté), téléphone à deux boutons.
 - Cas « intersection atteinte avec 0 restant », arrivée exacte, rebond sur le chemin réellement emprunté, caméra 100 % automatique.
 - Tests : critères 5, 6, 7, 8, 43.
+
+### Bloc 3 — Moteur de partie autoritaire
+- Machine à états explicite, séparée du rendu (salon, ordre, dé, déplacement, résolution, mini-jeu, fiches, victoire).
+- Actions avec identifiant unique, phase, version attendue ; mutations sérialisées par salle ; idempotence et accusés de réception.
+- Projections publiques (Mac) et privées (chaque téléphone).
+- Instantanés + reprise après redémarrage, reconnexion complète (téléphone réveillé, Mac rechargé).
+- Tests : critères 2, 4, 39, 41, 42.
 
 ### Bloc 4 — Fiches, pauses et commande Passer
 - Compteurs séparés (score, points, attributions, état validé/passé), plafond 10 par résolution, mode points seuls.
@@ -150,6 +149,7 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 | Bloc | État | Date |
 |---|---|---|
 | 1. Connexion Mac + téléphones, action commune | **Validé par Maxime** | 11/12/2026 |
+| 2. L’île 3D et les déplacements | **Validé par Maxime** | 11/12/2026 |
 
 ### Bloc 1 — ce qui est en place
 - Salle avec code de 4 lettres (sans I ni O), QR code, saisie manuelle du code, 2 à 6 joueurs, 7ᵉ refusé, nouveaux venus refusés après le lancement.
@@ -168,3 +168,18 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 - Les avatars sont des vignettes et des figurines provisoires (bloc 4 pour les 30 personnages définitifs).
 - Pas encore de Pause / Passer ni de réglages avant partie (blocs 2 et 3).
 - Le test « Mac et téléphone sur deux réseaux différents » doit être fait sur du vrai matériel (procédure dans le README).
+
+### Bloc 2 — ce qui est en place
+- Ordre des blocs 2 et 3 inversé à la demande de Maxime : l'île passe avant le moteur commun (persistance, Pause/Passer restent au bloc 3/4).
+- Carte dessinée `shared/src/board/map.ts` : 104 cases, 65 déplacements au plus court, plage → jungle → ruines → volcan → sommet en terrasses, 4 escaliers, un ponton sur le lagon, un pont de corde au-dessus d'un ravin avec cascade, 4 bifurcations à deux choix qui se rejoignent (Chemin 1 prudent et plus long, Chemin 2 risqué et plus court, plus de cases personnelles).
+- Règles pures `shared/src/board/rules.ts` : avance case par case, arrêt devant une bifurcation avec des déplacements restants, bifurcation atteinte pile = choix au tour suivant après le dé, arrivée exacte, rebond sur l'historique réel du pion.
+- Risque estimé documenté (`docs/risque.md`) : probabilité de s'arrêter sur une case pénalisante jusqu'à la réunion, avec le dé déjà connu, niveaux faible / moyen / fort.
+- Machine à états du plateau `shared/src/board/game.ts` (intro, dé, déplacement, bifurcation, case, victoire) : le serveur fixe les échéances d'animation, le Mac se recale sur l'heure serveur après un rechargement.
+- Mac : scène 3D complète (terrasses texturées, mer animée, cascades, palmiers, ruines, cratère fumant, drapeau au sommet), dé géant, pions qui sautent de case en case, caméra 100 % automatique (survol, suivi, dézoom sur les deux chemins, tour d'honneur), panneaux tour / classement / bifurcation / case / victoire.
+- Téléphone : dé, exactement deux boutons Chemin 1 / Chemin 2 puis choix validé, attente avec l'avatar de qui joue, position personnelle.
+
+### Limites connues du bloc 2
+- Les cases n'ont pas encore d'effet (annonce seulement) : pièges, défis, hasard, attributions, Autoroute au bloc 5, mini-jeux au bloc 7.
+- Si le téléphone du joueur actif est hors ligne, la partie l'attend : la commande Passer arrive au bloc 4.
+- Partie en mémoire du serveur : un redémarrage du serveur la perd (persistance au bloc 3).
+- Pions = figurines provisoires du bloc 1 (avatars définitifs au bloc 6).

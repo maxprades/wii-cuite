@@ -1,7 +1,8 @@
 import {
   MAX_PLAYERS, MIN_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH,
   applyRoll, finalOrder, pendingRollers, rollersOfRound, startTurnOrder,
-  type Phase, type PublicRoom, type TurnOrderState,
+  boardChoose, boardRoll, boardTick, startBoard, DEFAULT_TIMING,
+  type BoardState, type Choice, type Phase, type PublicRoom, type Timing, type TurnOrderState,
 } from '@wii-cuite/shared';
 import type { Rng } from './rng.ts';
 
@@ -19,6 +20,12 @@ export interface Player {
 
 export class GameError extends Error {}
 
+export interface RoomOptions {
+  /** Horloge injectable (tests). */
+  clock?: () => number;
+  timing?: Timing;
+}
+
 const ACTION_MEMORY = 500;
 
 export class Room {
@@ -28,11 +35,17 @@ export class Room {
   version = 0;
   players: Player[] = [];
   order: TurnOrderState | null = null;
+  board: BoardState | null = null;
+  orderShownUntil: number | null = null;
   lastActivity = Date.now();
+  readonly clock: () => number;
+  readonly timing: Timing;
   /** Résultats des actions déjà traitées (idempotence : un double appui renvoie le même résultat). */
   private actions = new Map<string, unknown>();
 
-  constructor(code: string, private rng: Rng) {
+  constructor(code: string, private rng: Rng, opts: RoomOptions = {}) {
+    this.clock = opts.clock ?? Date.now;
+    this.timing = opts.timing ?? DEFAULT_TIMING;
     this.code = code;
     this.hostToken = rng.token();
   }
@@ -128,9 +141,65 @@ export class Room {
     const out = applyRoll(this.order, playerId, value);
     if (!out.ok) throw new GameError('Lancer refusé.');
     this.order = out.state;
-    if (finalOrder(this.order)) this.phase = 'order-done';
+    if (finalOrder(this.order)) {
+      this.phase = 'order-done';
+      this.orderShownUntil = this.clock() + this.timing.orderShowMs;
+    }
     this.touch();
     return this.remember(key, value);
+  }
+
+  /** Lancer du dé de déplacement. Valeur tirée par le serveur, une seule fois par tour. */
+  boardRoll(playerId: string, actionId: string, turn: number): number {
+    const key = `${playerId}:${actionId}`;
+    if (this.actions.has(key)) return this.actions.get(key) as number;
+    const b = this.mustBoard();
+    // Un second appui avec un autre identifiant sur le même tour renvoie le dé déjà fixé.
+    if (b.turn === turn && b.roll && b.order[b.current] === playerId) return b.roll.value;
+    const value = this.rng.int(1, 7);
+    this.guard(() => boardRoll(b, playerId, turn, value, this.clock(), this.timing));
+    this.touch();
+    return this.remember(key, value);
+  }
+
+  /** Choix Chemin 1 (0) ou Chemin 2 (1) à une bifurcation. */
+  boardChoose(playerId: string, actionId: string, turn: number, choice: Choice): Choice {
+    const key = `${playerId}:${actionId}`;
+    if (this.actions.has(key)) return this.actions.get(key) as Choice;
+    const b = this.mustBoard();
+    if (b.turn === turn && b.choice !== null && b.order[b.current] === playerId) return b.choice;
+    this.guard(() => boardChoose(b, playerId, turn, choice, this.clock(), this.timing));
+    this.touch();
+    return this.remember(key, choice);
+  }
+
+  /** Prochaine échéance (fin d'animation, fin d'affichage), ou null. */
+  nextDeadline(): number | null {
+    if (this.phase === 'order-done') return this.orderShownUntil;
+    if (this.phase === 'board') return this.board?.deadline ?? null;
+    return null;
+  }
+
+  /** Applique les transitions arrivées à échéance. Renvoie vrai si l'état a changé. */
+  tick(now = this.clock()): boolean {
+    let changed = false;
+    if (this.phase === 'order-done' && this.orderShownUntil !== null && now >= this.orderShownUntil) {
+      this.phase = 'board';
+      this.board = startBoard(finalOrder(this.order!)!, this.orderShownUntil, this.timing);
+      changed = true;
+    }
+    if (this.phase === 'board' && this.board && boardTick(this.board, now, this.timing)) changed = true;
+    if (changed) this.touch();
+    return changed;
+  }
+
+  private mustBoard(): BoardState {
+    if (this.phase !== 'board' || !this.board) throw new GameError('La partie n’est pas encore sur le plateau.');
+    return this.board;
+  }
+
+  private guard(fn: () => void) {
+    try { fn(); } catch (e) { throw new GameError((e as Error).message); }
   }
 
   publicView(): PublicRoom {
@@ -139,6 +208,12 @@ export class Room {
       code: this.code,
       phase: this.phase,
       version: this.version,
+      serverNow: this.clock(),
+      orderShownUntil: this.orderShownUntil,
+      board: this.board && {
+        ...this.board,
+        pawns: Object.fromEntries(Object.entries(this.board.pawns).map(([id, p]) => [id, { tile: p.tile }])),
+      },
       limits: { min: MIN_PLAYERS, max: MAX_PLAYERS },
       players: this.players.map((p) => ({ id: p.id, name: p.name, avatarId: p.avatarId, ready: p.ready, connected: p.sockets.size > 0 })),
       order: o && {
@@ -170,14 +245,14 @@ export class Room {
 
 export class RoomRegistry {
   private rooms = new Map<string, Room>();
-  constructor(private rng: Rng) {}
+  constructor(private rng: Rng, private roomOptions: RoomOptions = {}) {}
 
   create(): Room {
     for (let attempt = 0; attempt < 1000; attempt++) {
       let code = '';
       for (let i = 0; i < ROOM_CODE_LENGTH; i++) code += ROOM_CODE_ALPHABET[this.rng.int(0, ROOM_CODE_ALPHABET.length)];
       if (!this.rooms.has(code)) {
-        const room = new Room(code, this.rng);
+        const room = new Room(code, this.rng, this.roomOptions);
         this.rooms.set(code, room);
         return room;
       }

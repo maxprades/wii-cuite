@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { AVATAR_IDS } from './avatars.ts';
+import type { BoardState } from './board/game.ts';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -42,9 +43,11 @@ export const schemas = {
   playerUpdate: z.object({ name: nameSchema.optional(), avatarId: avatarIdSchema.optional() }),
   playerReady: z.object({ ready: z.boolean() }),
   playerRoll: z.object({ actionId: actionIdSchema, round: z.number().int().min(1) }),
+  boardRoll: z.object({ actionId: actionIdSchema, turn: z.number().int().min(1) }),
+  boardChoose: z.object({ actionId: actionIdSchema, turn: z.number().int().min(1), choice: z.union([z.literal(0), z.literal(1)]) }),
 };
 
-export type Phase = 'lobby' | 'order' | 'order-done';
+export type Phase = 'lobby' | 'order' | 'order-done' | 'board';
 
 export interface PublicPlayer {
   id: string;
@@ -67,13 +70,21 @@ export interface PublicOrder {
   result: string[] | null;
 }
 
+/** Plateau tel que tout le monde le voit : positions, tour, animation et choix en cours. */
+export type PublicBoard = Omit<BoardState, 'pawns'> & { pawns: Record<string, { tile: number }> };
+
 /** Projection publique : seule information envoyée au Mac et diffusée à la salle. */
 export interface PublicRoom {
   code: string;
   phase: Phase;
   version: number;
+  /** Heure du serveur à l'envoi : permet de recaler les animations après un rechargement. */
+  serverNow: number;
+  /** Fin de l'affichage de l'ordre de passage (phase order-done). */
+  orderShownUntil: number | null;
   players: PublicPlayer[];
   order: PublicOrder | null;
+  board: PublicBoard | null;
   limits: { min: number; max: number };
 }
 
@@ -102,4 +113,6 @@ export interface ClientToServer {
   'player:ready': (p: unknown, ack: (r: Ack) => void) => void;
   'player:leave': (p: unknown, ack: (r: Ack) => void) => void;
   'player:roll': (p: unknown, ack: (r: Ack<{ value: number }>) => void) => void;
+  'player:boardRoll': (p: unknown, ack: (r: Ack<{ value: number }>) => void) => void;
+  'player:choose': (p: unknown, ack: (r: Ack<{ choice: 0 | 1 }>) => void) => void;
 }

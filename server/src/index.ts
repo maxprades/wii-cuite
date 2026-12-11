@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createApp } from './app.ts';
+import { seededDiceRng } from './rng.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT ?? 3000);
@@ -10,7 +11,12 @@ if (publicUrl && !publicUrl.startsWith('https://')) {
   console.warn(`⚠️  PUBLIC_URL (${publicUrl}) n'est pas en HTTPS : les téléphones en 4G risquent de ne pas pouvoir rejoindre.`);
 }
 
-const app = createApp({ port, publicUrl, staticDir: join(here, '../../client/dist') });
+// Variables réservées aux tests automatiques : dés reproductibles et animations accélérées.
+const seed = process.env.WII_SEED ? Number(process.env.WII_SEED) : undefined;
+const speed = process.env.WII_SPEED ? Number(process.env.WII_SPEED) : undefined;
+if (seed !== undefined || speed !== undefined) console.warn(`🧪 Mode test : graine ${seed ?? 'aucune'}, vitesse ×${speed ?? 1}`);
+
+const app = createApp({ port, publicUrl, staticDir: join(here, '../../client/dist'), rng: seed !== undefined ? seededDiceRng(seed) : undefined, speed });
 await app.listen();
 console.log(`🍹 Wii Cuite écoute sur http://localhost:${port}`);
 if (publicUrl) console.log(`🌍 Adresse publique pour les téléphones : ${publicUrl}`);

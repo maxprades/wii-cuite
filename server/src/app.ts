@@ -4,7 +4,7 @@ import { networkInterfaces } from 'node:os';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Server, type Socket } from 'socket.io';
-import { schemas, type ClientToServer, type ServerToClient } from '@wii-cuite/shared';
+import { schemas, scaledTiming, type ClientToServer, type ServerToClient } from '@wii-cuite/shared';
 import { GameError, RoomRegistry, type Room } from './room.ts';
 import { cryptoRng, type Rng } from './rng.ts';
 
@@ -15,6 +15,8 @@ export interface AppOptions {
   /** Dossier du client compilé à servir. */
   staticDir?: string;
   rng?: Rng;
+  /** Accélère toutes les animations du plateau (tests de bout en bout). 1 = normal. */
+  speed?: number;
 }
 
 interface SocketData {
@@ -58,7 +60,7 @@ function errMsg(e: unknown): string {
 
 export function createApp(opts: AppOptions) {
   const rng = opts.rng ?? cryptoRng;
-  const registry = new RoomRegistry(rng);
+  const registry = new RoomRegistry(rng, { timing: scaledTiming(opts.speed ?? 1) });
   const app = express();
   const http = createServer(app);
   const io = new Server<ClientToServer, ServerToClient, Record<string, never>, SocketData>(http, {
@@ -77,8 +79,24 @@ export function createApp(opts: AppOptions) {
     app.get(/^(?!\/(api|socket\.io)\/).*/, (_req, res) => res.sendFile(join(opts.staticDir!, 'index.html')));
   }
 
+  /** Minuteries des échéances (fins d'animation) : une par salle, réarmée à chaque changement. */
+  const timers = new Map<string, NodeJS.Timeout>();
+  const arm = (room: Room) => {
+    clearTimeout(timers.get(room.code));
+    timers.delete(room.code);
+    const due = room.nextDeadline();
+    if (due === null) return;
+    timers.set(room.code, setTimeout(() => {
+      timers.delete(room.code);
+      if (registry.get(room.code) !== room) return;
+      if (room.tick(Date.now())) broadcast(room);
+      else arm(room);
+    }, Math.max(0, due - Date.now()) + 5));
+  };
+
   const broadcast = (room: Room) => {
     io.to(`room:${room.code}`).emit('room:state', room.publicView());
+    arm(room);
   };
 
   const attachPlayer = (s: IoSocket, room: Room, playerId: string) => {
@@ -225,6 +243,24 @@ export function createApp(opts: AppOptions) {
       return { value };
     });
 
+    on('player:boardRoll', (p) => {
+      const { actionId, turn } = schemas.boardRoll.parse(p);
+      const { room, playerId } = playerRoom(s);
+      const before = room.version;
+      const value = room.boardRoll(playerId, actionId, turn);
+      if (room.version !== before) broadcast(room);
+      return { value };
+    });
+
+    on('player:choose', (p) => {
+      const { actionId, turn, choice } = schemas.boardChoose.parse(p);
+      const { room, playerId } = playerRoom(s);
+      const before = room.version;
+      const chosen = room.boardChoose(playerId, actionId, turn, choice);
+      if (room.version !== before) broadcast(room);
+      return { choice: chosen };
+    });
+
     s.on('disconnect', () => {
       if (s.data.role === 'player' && s.data.code && s.data.playerId) {
         const room = registry.get(s.data.code);
@@ -248,6 +284,7 @@ export function createApp(opts: AppOptions) {
     listen: () => new Promise<void>((resolve) => http.listen(opts.port, resolve)),
     close: async () => {
       clearInterval(sweeper);
+      for (const t of timers.values()) clearTimeout(t);
       io.close();
       await new Promise((r) => http.close(() => r(null)));
     },
