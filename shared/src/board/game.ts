@@ -142,3 +142,34 @@ export function boardTick(s: BoardState, now: number, t: Timing): boolean {
   }
   return changed;
 }
+
+/**
+ * Décale toutes les heures du plateau de `d` ms. Sert à geler la partie :
+ * pendant une pause, rien n'avance ; à la reprise, on décale de la durée de
+ * la pause et chaque animation repart avec son temps restant.
+ */
+export function shiftBoard(s: BoardState, d: number) {
+  if (s.deadline !== null) s.deadline += d;
+  if (s.anim) s.anim.start += d;
+  if (s.roll) s.roll.at += d;
+}
+
+/**
+ * Passer une animation (survol, dé, déplacement, annonce de case) : son rendu
+ * se termine tout de suite, sa conséquence déjà calculée reste la même et
+ * n'est pas rejouée. Renvoie faux s'il n'y a rien à écourter.
+ */
+export function boardFastForward(s: BoardState, now: number): boolean {
+  if (s.step === 'intro' || s.step === 'landed') {
+    if (s.deadline === null || s.deadline <= now) return false;
+    s.deadline = now;
+    return true;
+  }
+  if (s.step === 'move' && s.anim && s.deadline !== null) {
+    const end = s.anim.start + (s.anim.path.length - 1) * s.anim.stepMs;
+    if (end > now) shiftBoard(s, now - end);
+    s.deadline = now;
+    return true;
+  }
+  return false;
+}

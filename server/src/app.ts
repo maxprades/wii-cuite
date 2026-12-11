@@ -7,6 +7,7 @@ import { Server, type Socket } from 'socket.io';
 import { schemas, scaledTiming, type ClientToServer, type ServerToClient } from '@wii-cuite/shared';
 import { GameError, RoomRegistry, type Room } from './room.ts';
 import { cryptoRng, type Rng } from './rng.ts';
+import { RoomStore } from './store.ts';
 
 export interface AppOptions {
   port: number;
@@ -17,6 +18,10 @@ export interface AppOptions {
   rng?: Rng;
   /** Accélère toutes les animations du plateau (tests de bout en bout). 1 = normal. */
   speed?: number;
+  /** Dossier des instantanés de salle. Sans dossier, les parties vivent en mémoire seulement. */
+  dataDir?: string;
+  /** Active le bouton de démonstration des fiches (WII_DEMO=1). */
+  demo?: boolean;
 }
 
 interface SocketData {
@@ -60,7 +65,9 @@ function errMsg(e: unknown): string {
 
 export function createApp(opts: AppOptions) {
   const rng = opts.rng ?? cryptoRng;
-  const registry = new RoomRegistry(rng, { timing: scaledTiming(opts.speed ?? 1) });
+  const store = opts.dataDir ? new RoomStore(opts.dataDir) : undefined;
+  const registry = new RoomRegistry(rng, { timing: scaledTiming(opts.speed ?? 1), demo: opts.demo ?? false }, store);
+  const restored = registry.restore();
   const app = express();
   const http = createServer(app);
   const io = new Server<ClientToServer, ServerToClient, Record<string, never>, SocketData>(http, {
@@ -94,10 +101,14 @@ export function createApp(opts: AppOptions) {
     }, Math.max(0, due - Date.now()) + 5));
   };
 
+  /** Diffuse la projection publique à la salle, chaque projection privée à son seul destinataire, puis sauvegarde. */
   const broadcast = (room: Room) => {
     io.to(`room:${room.code}`).emit('room:state', room.publicView());
+    for (const p of room.players) io.to(`player:${room.code}:${p.id}`).emit('player:private', room.privateView(p.id));
+    registry.persist(room);
     arm(room);
   };
+  for (const room of restored) arm(room);
 
   const attachPlayer = (s: IoSocket, room: Room, playerId: string) => {
     const p = room.player(playerId)!;
@@ -108,7 +119,7 @@ export function createApp(opts: AppOptions) {
     p.sockets.add(s.id);
     s.join(`room:${room.code}`);
     s.join(`player:${room.code}:${playerId}`);
-    s.emit('player:private', { playerId });
+    s.emit('player:private', room.privateView(playerId));
   };
 
   const hostRoom = (s: IoSocket) => {
@@ -148,6 +159,7 @@ export function createApp(opts: AppOptions) {
       s.data.code = room.code;
       s.join(`room:${room.code}`);
       s.emit('room:state', room.publicView());
+      registry.persist(room);
       return { code: room.code, hostToken: room.hostToken };
     });
 
@@ -175,6 +187,47 @@ export function createApp(opts: AppOptions) {
       io.to(`player:${room.code}:${playerId}`).emit('player:removed', { reason: 'L’hôte t’a retiré de la salle.' });
       io.in(`player:${room.code}:${playerId}`).socketsLeave(`room:${room.code}`);
       broadcast(room);
+    });
+
+    on('host:settings', (p) => {
+      const settings = schemas.hostSettings.parse(p);
+      const room = hostRoom(s);
+      room.setSettings(settings);
+      broadcast(room);
+    });
+
+    on('host:pause', (p) => {
+      const { actionId, paused } = schemas.hostPause.parse(p);
+      const room = hostRoom(s);
+      const before = room.version;
+      room.setPause(actionId, paused);
+      if (room.version !== before) broadcast(room);
+    });
+
+    on('host:skip', (p) => {
+      const { actionId, target } = schemas.hostSkip.parse(p);
+      const room = hostRoom(s);
+      const before = room.version;
+      const label = room.skip(actionId, target);
+      if (room.version !== before) broadcast(room);
+      return { label };
+    });
+
+    on('host:demo', (p) => {
+      const { actionId } = schemas.hostDemo.parse(p);
+      const room = hostRoom(s);
+      const before = room.version;
+      room.demoAwards(actionId);
+      if (room.version !== before) broadcast(room);
+    });
+
+    on('player:sheet', (p) => {
+      const { sheetId, decision } = schemas.playerSheet.parse(p);
+      const { room, playerId } = playerRoom(s);
+      const before = room.version;
+      const status = room.answerSheet(playerId, sheetId, decision);
+      if (room.version !== before) broadcast(room);
+      return { status };
     });
 
     on('room:peek', (p) => {
@@ -284,6 +337,7 @@ export function createApp(opts: AppOptions) {
     listen: () => new Promise<void>((resolve) => http.listen(opts.port, resolve)),
     close: async () => {
       clearInterval(sweeper);
+      for (const room of registry.all()) registry.persist(room);
       for (const t of timers.values()) clearTimeout(t);
       io.close();
       await new Promise((r) => http.close(() => r(null)));

@@ -4,6 +4,7 @@ import { call, getSocket } from '../common/socket.ts';
 import { Lobby } from './Lobby.tsx';
 import { OrderStage } from './OrderStage.tsx';
 import { BoardStage } from './board/BoardStage.tsx';
+import { GameControls, PauseOverlay } from './GameControls.tsx';
 import './tv.css';
 
 const HOST_KEY = 'wii-cuite:host';
@@ -84,6 +85,8 @@ export default function TvApp() {
       ) : (
         <OrderStage room={room} onNewGame={create} />
       )}
+      {room.phase !== 'lobby' && <PauseOverlay room={room} />}
+      <GameControls room={room} />
     </div>
   );
 }

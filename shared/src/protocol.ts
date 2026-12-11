@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { AVATAR_IDS } from './avatars.ts';
 import type { BoardState } from './board/game.ts';
+import { MAX_CAP, type GameSettings, type SheetOrigin } from './engine/ledger.ts';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -45,6 +46,12 @@ export const schemas = {
   playerRoll: z.object({ actionId: actionIdSchema, round: z.number().int().min(1) }),
   boardRoll: z.object({ actionId: actionIdSchema, turn: z.number().int().min(1) }),
   boardChoose: z.object({ actionId: actionIdSchema, turn: z.number().int().min(1), choice: z.union([z.literal(0), z.literal(1)]) }),
+  hostSettings: z.object({ drinkMode: z.enum(['drinks', 'points']), cap: z.number().int().min(1).max(MAX_CAP) }),
+  hostPause: z.object({ actionId: actionIdSchema, paused: z.boolean() }),
+  /** `target` = étape visée telle que le Mac la voit : un second appui sur une étape déjà passée est refusé. */
+  hostSkip: z.object({ actionId: actionIdSchema, target: z.string().min(1).max(120) }),
+  hostDemo: z.object({ actionId: actionIdSchema }),
+  playerSheet: z.object({ sheetId: z.string().min(1).max(64), decision: z.enum(['validated', 'skipped']) }),
 };
 
 export type Phase = 'lobby' | 'order' | 'order-done' | 'board';
@@ -55,6 +62,33 @@ export interface PublicPlayer {
   avatarId: string;
   ready: boolean;
   connected: boolean;
+  /** Points de jeu (jamais plafonnés). Aucun compteur de consommation n'est publié. */
+  points: number;
+}
+
+/** État de pause : deux raisons distinctes, la partie ne reprend que quand aucune ne subsiste. */
+export interface PublicPause {
+  /** Pause demandée sur le Mac : seule une reprise sur le Mac la lève. */
+  manual: boolean;
+  /** Joueurs qui ont encore des fiches à traiter (pause générale). */
+  sheets: { playerId: string; count: number }[];
+  /** Heure serveur à laquelle le temps de jeu s'est figé, ou null si la partie tourne. */
+  frozenAt: number | null;
+}
+
+/** Ce que ferait Passer maintenant : le Mac l'affiche discrètement à côté du bouton. */
+export interface PublicSkip {
+  target: string;
+  label: string;
+}
+
+/** Fiche personnelle telle que son destinataire la reçoit. */
+export interface PrivateSheet {
+  id: string;
+  amount: number;
+  origin: SheetOrigin & { name?: string };
+  reason: string;
+  createdAt: number;
 }
 
 export interface PublicOrder {
@@ -86,11 +120,19 @@ export interface PublicRoom {
   order: PublicOrder | null;
   board: PublicBoard | null;
   limits: { min: number; max: number };
+  settings: GameSettings;
+  pause: PublicPause;
+  skip: PublicSkip | null;
+  /** Bouton de démonstration des fiches (serveur lancé avec WII_DEMO=1). */
+  demo: boolean;
 }
 
 /** Projection privée envoyée uniquement au téléphone concerné. */
 export interface PrivateView {
   playerId: string;
+  /** Mes fiches en attente, à traiter l'une après l'autre. */
+  sheets: PrivateSheet[];
+  serverNow: number;
 }
 
 export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -106,6 +148,11 @@ export interface ClientToServer {
   'host:attach': (p: unknown, ack: (r: Ack) => void) => void;
   'host:start': (p: unknown, ack: (r: Ack) => void) => void;
   'host:kick': (p: unknown, ack: (r: Ack) => void) => void;
+  'host:settings': (p: unknown, ack: (r: Ack) => void) => void;
+  'host:pause': (p: unknown, ack: (r: Ack) => void) => void;
+  'host:skip': (p: unknown, ack: (r: Ack<{ label: string }>) => void) => void;
+  'host:demo': (p: unknown, ack: (r: Ack) => void) => void;
+  'player:sheet': (p: unknown, ack: (r: Ack<{ status: string }>) => void) => void;
   'room:peek': (p: unknown, ack: (r: Ack<{ phase: Phase; takenAvatars: string[]; count: number; full: boolean }>) => void) => void;
   'player:join': (p: unknown, ack: (r: Ack<{ playerId: string; token: string }>) => void) => void;
   'player:resume': (p: unknown, ack: (r: Ack<{ playerId: string }>) => void) => void;

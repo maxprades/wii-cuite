@@ -69,8 +69,8 @@ const pct = (p: number) => `${Math.round(p * 100)} %`;
 
 export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: () => void }) {
   const board = room.board!;
-  const live = useRef<Live>({ board, offset: room.serverNow - Date.now() });
-  live.current = { board, offset: room.serverNow - Date.now() };
+  const live = useRef<Live>({ board, offset: room.serverNow - Date.now(), frozenAt: room.pause.frozenAt });
+  live.current = { board, offset: room.serverNow - Date.now(), frozenAt: room.pause.frozenAt };
   const anchors = useRef<Anchors>(new Map()).current;
   const colors = useMemo(() => Object.fromEntries(room.players.map((p, i) => [p.id, COLORS[i % COLORS.length]!])), [room.players]);
   const byId = new Map(room.players.map((p) => [p.id, p]));
@@ -138,6 +138,7 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
                 <b>{p.name}</b>
                 <small>{ZONE_LABELS[tile.zone]} · {tile.id === BOARD.finish ? 'au sommet' : `encore ${DISTANCE_TO_FINISH[tile.id]} cases`}</small>
               </div>
+              {p.points > 0 && <span className="pts" title="Points de jeu">{p.points} pts</span>}
               {!p.connected && <span className="offline-dot" title="Hors ligne">hors ligne</span>}
             </div>
           );

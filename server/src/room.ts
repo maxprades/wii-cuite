@@ -1,10 +1,13 @@
 import {
   MAX_PLAYERS, MIN_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH,
   applyRoll, finalOrder, pendingRollers, rollersOfRound, startTurnOrder,
-  boardChoose, boardRoll, boardTick, startBoard, DEFAULT_TIMING,
-  type BoardState, type Choice, type Phase, type PublicRoom, type Timing, type TurnOrderState,
+  boardChoose, boardRoll, boardTick, startBoard, DEFAULT_TIMING, shiftBoard, boardFastForward, activePlayer,
+  DEFAULT_SETTINGS, clampCap, emptyLedger, award, pendingSheets, resolveSheet, LedgerError,
+  type Award, type BoardState, type Choice, type GameSettings, type Ledger, type Phase, type PrivateView, type PublicRoom,
+  type PublicSkip, type Timing, type TurnOrderState,
 } from '@wii-cuite/shared';
 import type { Rng } from './rng.ts';
+import type { RoomStore } from './store.ts';
 
 export interface Player {
   id: string;
@@ -24,9 +27,36 @@ export interface RoomOptions {
   /** Horloge injectable (tests). */
   clock?: () => number;
   timing?: Timing;
+  /** Autorise le bouton de démonstration des fiches (WII_DEMO=1). */
+  demo?: boolean;
 }
 
 const ACTION_MEMORY = 500;
+const LOG_SIZE = 150;
+
+export interface LogEntry { v: number; at: number; ev: string; info?: string }
+
+/** Instantané d'une salle sur disque : tout ce qu'il faut pour reprendre après un redémarrage. */
+export interface RoomSnapshot {
+  format: 1;
+  savedAt: number;
+  code: string;
+  hostToken: string;
+  phase: Phase;
+  version: number;
+  players: Omit<Player, 'sockets'>[];
+  order: TurnOrderState | null;
+  board: BoardState | null;
+  orderShownUntil: number | null;
+  lastActivity: number;
+  actions: [string, unknown][];
+  settings: GameSettings;
+  ledger: Ledger;
+  pause: { manual: boolean; frozenAt: number | null };
+  log: LogEntry[];
+}
+
+interface SkipPlan extends PublicSkip { run: (now: number) => void }
 
 export class Room {
   readonly code: string;
@@ -38,21 +68,34 @@ export class Room {
   board: BoardState | null = null;
   orderShownUntil: number | null = null;
   lastActivity = Date.now();
+  settings: GameSettings = { ...DEFAULT_SETTINGS };
+  ledger: Ledger = emptyLedger();
+  /**
+   * Deux raisons de pause distinctes : manuelle (Mac) et fiches en attente.
+   * `frozenAt` : heure à laquelle le temps de jeu s'est figé (null = la partie tourne).
+   */
+  pause: { manual: boolean; frozenAt: number | null } = { manual: false, frozenAt: null };
+  /** Journal technique court (diagnostic d'un blocage). Aucune réponse personnelle n'y est écrite. */
+  log: LogEntry[] = [];
   readonly clock: () => number;
   readonly timing: Timing;
+  readonly demo: boolean;
   /** Résultats des actions déjà traitées (idempotence : un double appui renvoie le même résultat). */
   private actions = new Map<string, unknown>();
 
-  constructor(code: string, private rng: Rng, opts: RoomOptions = {}) {
+  constructor(code: string, private rng: Rng, opts: RoomOptions = {}, hostToken?: string) {
     this.clock = opts.clock ?? Date.now;
     this.timing = opts.timing ?? DEFAULT_TIMING;
+    this.demo = opts.demo ?? false;
     this.code = code;
-    this.hostToken = rng.token();
+    this.hostToken = hostToken ?? rng.token();
   }
 
-  private touch() {
+  private touch(ev = 'change', info?: string) {
     this.version++;
     this.lastActivity = Date.now();
+    this.log.push({ v: this.version, at: this.clock(), ev, ...(info ? { info } : {}) });
+    if (this.log.length > LOG_SIZE) this.log.splice(0, this.log.length - LOG_SIZE);
   }
 
   private remember<T>(actionId: string, result: T): T {
@@ -122,8 +165,172 @@ export class Room {
     if (!can.ok) throw new GameError(can.reason);
     this.phase = 'order';
     this.order = startTurnOrder(this.players.map((p) => p.id));
+    this.ledger = emptyLedger(this.players.map((p) => p.id));
     this.remember(actionId, true);
-    this.touch();
+    this.touch('start', `${this.players.length} joueurs`);
+  }
+
+  /** Réglages avant partie (Mac uniquement) : mode boissons facultatives ou points seuls, plafond ≤ 10. */
+  setSettings(change: GameSettings) {
+    if (this.phase !== 'lobby') throw new GameError('Les réglages reviennent pour une nouvelle partie.');
+    this.settings = { drinkMode: change.drinkMode, cap: clampCap(change.cap) };
+    this.touch('settings', `${this.settings.drinkMode}/${this.settings.cap}`);
+  }
+
+  /* ---------------- Pause ---------------- */
+
+  /** La partie est-elle figée (pause manuelle ou fiches en attente) ? */
+  get frozen() {
+    return this.pause.frozenAt !== null;
+  }
+
+  private shiftTimes(d: number) {
+    if (d <= 0) return;
+    if (this.orderShownUntil !== null) this.orderShownUntil += d;
+    if (this.board) shiftBoard(this.board, d);
+  }
+
+  /** Fige ou relance le temps de jeu selon les raisons de pause encore présentes. */
+  private syncFreeze(now: number) {
+    const blocked = this.pause.manual || pendingSheets(this.ledger).length > 0;
+    if (blocked && this.pause.frozenAt === null) {
+      this.pause.frozenAt = now;
+    } else if (!blocked && this.pause.frozenAt !== null) {
+      this.shiftTimes(now - this.pause.frozenAt);
+      this.pause.frozenAt = null;
+    }
+  }
+
+  private assertRunning() {
+    if (!this.frozen) return;
+    throw new GameError(this.pause.manual ? 'La partie est en pause.' : 'Pause : on attend que les fiches soient traitées.');
+  }
+
+  /** Pause / Reprendre sur le Mac. Reprendre ne valide jamais les fiches en attente. */
+  setPause(actionId: string, paused: boolean) {
+    if (this.actions.has(actionId)) return;
+    if (this.phase === 'lobby') throw new GameError('La partie n’a pas commencé.');
+    if (this.pause.manual !== paused) {
+      this.pause.manual = paused;
+      this.syncFreeze(this.clock());
+      this.touch(paused ? 'pause' : 'resume');
+    }
+    this.remember(actionId, true);
+  }
+
+  /* ---------------- Fiches ---------------- */
+
+  /**
+   * Point d'entrée commun des attributions (cases, mini-jeux, événements) :
+   * une résolution produit ses fiches d'un coup, puis la partie se met en
+   * pause générale jusqu'à ce que toutes soient validées ou passées.
+   */
+  award(resolutionId: string, awards: Award[]) {
+    const now = this.clock();
+    const created = award(this.ledger, this.settings, resolutionId, awards, now, () => this.rng.id());
+    this.syncFreeze(now);
+    this.touch('award', `${resolutionId} → ${created.length} fiche(s)`);
+    return created;
+  }
+
+  /** Valider ou Passer sa fiche : même effet sur la partie. Idempotent par identifiant de fiche. */
+  answerSheet(playerId: string, sheetId: string, decision: 'validated' | 'skipped') {
+    const before = this.ledger.sheets.find((x) => x.id === sheetId)?.status;
+    const s = this.guardLedger(() => resolveSheet(this.ledger, sheetId, decision, this.clock(), 'player', playerId));
+    if (before === 'pending') {
+      this.syncFreeze(this.clock());
+      this.touch('sheet', `${s.id} ${s.status}`);
+    }
+    return s.status;
+  }
+
+  /** Démonstration des fiches (bloc 3) : plusieurs personnes, plusieurs fiches, plafond. */
+  demoAwards(actionId: string) {
+    if (!this.demo) throw new GameError('Démonstration désactivée sur ce serveur.');
+    if (this.actions.has(actionId)) return;
+    if (this.phase !== 'board') throw new GameError('La démonstration se lance sur le plateau.');
+    const ids = this.board!.order;
+    const name = (id: string) => this.player(id)?.name ?? '?';
+    const [a, b] = [ids[0]!, ids[1]!];
+    const awards: Award[] = [
+      { playerId: a, points: 8, origin: { kind: 'event', label: 'Démo du bloc 3' }, reason: 'Fiche de test : grosse note' },
+      { playerId: a, points: 5, origin: { kind: 'player', playerId: b, label: name(b) }, reason: 'Fiche de test : cadeau (plafond atteint)' },
+      ...ids.slice(1).map((id) => ({ playerId: id, points: 2, origin: { kind: 'event' as const, label: 'Démo du bloc 3' }, reason: 'Fiche de test : tournée générale' })),
+    ];
+    this.award(`demo:${actionId}`, awards);
+    this.remember(actionId, true);
+  }
+
+  /* ---------------- Passer ---------------- */
+
+  /** L'étape qui bloque maintenant, et ce que Passer ferait. */
+  private skipPlan(): SkipPlan | null {
+    const name = (id: string) => this.player(id)?.name ?? '?';
+    const sheet = pendingSheets(this.ledger).sort((x, y) => x.createdAt - y.createdAt)[0];
+    if (sheet) {
+      return {
+        target: `sheet:${sheet.id}`, label: `fiche de ${name(sheet.playerId)}`,
+        run: (now) => { resolveSheet(this.ledger, sheet.id, 'skipped', now, 'host'); },
+      };
+    }
+    if (this.pause.manual) return null;
+    if (this.phase === 'order' && this.order) {
+      const who = pendingRollers(this.order)[0];
+      if (!who) return null;
+      return { target: `order:${this.order.round}:${who}`, label: `lancer de ${name(who)} (dé tiré pour lui)`, run: () => { this.orderRoll(who); } };
+    }
+    if (this.phase === 'order-done') {
+      return { target: 'order-done', label: 'affichage de l’ordre', run: (now) => { this.orderShownUntil = now; } };
+    }
+    const b = this.board;
+    if (this.phase !== 'board' || !b) return null;
+    const active = activePlayer(b);
+    const key = `board:${b.turn}:${b.step}`;
+    switch (b.step) {
+      case 'intro': return { target: key, label: 'présentation de l’île', run: (now) => { boardFastForward(b, now); } };
+      case 'roll': return {
+        target: key, label: `dé de ${name(active)} (tiré pour lui)`,
+        run: (now) => { boardRoll(b, active, b.turn, this.rng.int(1, 7), now, this.timing); },
+      };
+      case 'move': return { target: key, label: 'animation du déplacement', run: (now) => { boardFastForward(b, now); } };
+      case 'fork': return {
+        target: key, label: `choix de ${name(active)} : Chemin 1, le plus prudent`,
+        run: (now) => { boardChoose(b, active, b.turn, 0, now, this.timing); },
+      };
+      case 'landed': return { target: key, label: 'annonce de la case', run: (now) => { boardFastForward(b, now); } };
+      default: return null;
+    }
+  }
+
+  /**
+   * Passer : traite uniquement l'étape bloquante visée, une seule fois.
+   * Si une autre étape a pris sa place entre-temps, le second appui est refusé.
+   */
+  skip(actionId: string, target: string): string {
+    if (this.actions.has(actionId)) return this.actions.get(actionId) as string;
+    const plan = this.skipPlan();
+    if (!plan) throw new GameError(this.pause.manual ? 'Reprends d’abord la partie.' : 'Rien à passer pour l’instant.');
+    if (plan.target !== target) throw new GameError('Cette étape est déjà passée.');
+    const now = this.clock();
+    this.guard(() => plan.run(now));
+    this.syncFreeze(now);
+    this.touch('skip', plan.target);
+    this.tick(now);
+    return this.remember(actionId, plan.label);
+  }
+
+  /* ---------------- Ordre et plateau ---------------- */
+
+  private orderRoll(playerId: string): number {
+    const value = this.rng.int(1, 7);
+    const out = applyRoll(this.order!, playerId, value);
+    if (!out.ok) throw new GameError('Lancer refusé.');
+    this.order = out.state;
+    if (finalOrder(this.order)) {
+      this.phase = 'order-done';
+      this.orderShownUntil = this.clock() + this.timing.orderShowMs;
+    }
+    return value;
   }
 
   /** Lancer de dé pour l'ordre de passage. Le serveur seul fixe la valeur, une seule fois. */
@@ -137,15 +344,9 @@ export class Room {
     }
     if (already !== undefined) return already;
     if (!pendingRollers(this.order).includes(playerId)) throw new GameError('Ce n’est pas à toi de lancer.');
-    const value = this.rng.int(1, 7);
-    const out = applyRoll(this.order, playerId, value);
-    if (!out.ok) throw new GameError('Lancer refusé.');
-    this.order = out.state;
-    if (finalOrder(this.order)) {
-      this.phase = 'order-done';
-      this.orderShownUntil = this.clock() + this.timing.orderShowMs;
-    }
-    this.touch();
+    this.assertRunning();
+    const value = this.orderRoll(playerId);
+    this.touch('order-roll', `${playerId}=${value}`);
     return this.remember(key, value);
   }
 
@@ -156,9 +357,10 @@ export class Room {
     const b = this.mustBoard();
     // Un second appui avec un autre identifiant sur le même tour renvoie le dé déjà fixé.
     if (b.turn === turn && b.roll && b.order[b.current] === playerId) return b.roll.value;
+    this.assertRunning();
     const value = this.rng.int(1, 7);
     this.guard(() => boardRoll(b, playerId, turn, value, this.clock(), this.timing));
-    this.touch();
+    this.touch('roll', `tour ${turn} : ${value}`);
     return this.remember(key, value);
   }
 
@@ -168,13 +370,15 @@ export class Room {
     if (this.actions.has(key)) return this.actions.get(key) as Choice;
     const b = this.mustBoard();
     if (b.turn === turn && b.choice !== null && b.order[b.current] === playerId) return b.choice;
+    this.assertRunning();
     this.guard(() => boardChoose(b, playerId, turn, choice, this.clock(), this.timing));
-    this.touch();
+    this.touch('choose', `tour ${turn} : chemin ${choice + 1}`);
     return this.remember(key, choice);
   }
 
-  /** Prochaine échéance (fin d'animation, fin d'affichage), ou null. */
+  /** Prochaine échéance (fin d'animation, fin d'affichage), ou null. Rien n'arrive à échéance pendant une pause. */
   nextDeadline(): number | null {
+    if (this.frozen) return null;
     if (this.phase === 'order-done') return this.orderShownUntil;
     if (this.phase === 'board') return this.board?.deadline ?? null;
     return null;
@@ -182,6 +386,7 @@ export class Room {
 
   /** Applique les transitions arrivées à échéance. Renvoie vrai si l'état a changé. */
   tick(now = this.clock()): boolean {
+    if (this.frozen) return false;
     let changed = false;
     if (this.phase === 'order-done' && this.orderShownUntil !== null && now >= this.orderShownUntil) {
       this.phase = 'board';
@@ -189,7 +394,7 @@ export class Room {
       changed = true;
     }
     if (this.phase === 'board' && this.board && boardTick(this.board, now, this.timing)) changed = true;
-    if (changed) this.touch();
+    if (changed) this.touch('tick', this.board ? `${this.board.turn}:${this.board.step}` : this.phase);
     return changed;
   }
 
@@ -202,8 +407,17 @@ export class Room {
     try { fn(); } catch (e) { throw new GameError((e as Error).message); }
   }
 
+  private guardLedger<T>(fn: () => T): T {
+    try { return fn(); } catch (e) { if (e instanceof LedgerError) throw new GameError(e.message); throw e; }
+  }
+
+  /* ---------------- Projections ---------------- */
+
   publicView(): PublicRoom {
     const o = this.order;
+    const plan = this.skipPlan();
+    const counts = new Map<string, number>();
+    for (const sh of pendingSheets(this.ledger)) counts.set(sh.playerId, (counts.get(sh.playerId) ?? 0) + 1);
     return {
       code: this.code,
       phase: this.phase,
@@ -215,7 +429,9 @@ export class Room {
         pawns: Object.fromEntries(Object.entries(this.board.pawns).map(([id, p]) => [id, { tile: p.tile }])),
       },
       limits: { min: MIN_PLAYERS, max: MAX_PLAYERS },
-      players: this.players.map((p) => ({ id: p.id, name: p.name, avatarId: p.avatarId, ready: p.ready, connected: p.sockets.size > 0 })),
+      players: this.players.map((p) => ({
+        id: p.id, name: p.name, avatarId: p.avatarId, ready: p.ready, connected: p.sockets.size > 0, points: this.ledger.points[p.id] ?? 0,
+      })),
       order: o && {
         round: o.round,
         groups: o.groups,
@@ -224,7 +440,74 @@ export class Room {
         history: o.history,
         result: finalOrder(o),
       },
+      settings: { ...this.settings },
+      pause: {
+        manual: this.pause.manual,
+        sheets: this.players.filter((p) => counts.has(p.id)).map((p) => ({ playerId: p.id, count: counts.get(p.id)! })),
+        frozenAt: this.pause.frozenAt,
+      },
+      skip: plan && { target: plan.target, label: plan.label },
+      demo: this.demo,
     };
+  }
+
+  /** Projection privée : uniquement ce que ce joueur a le droit de voir. */
+  privateView(playerId: string): PrivateView {
+    return {
+      playerId,
+      serverNow: this.clock(),
+      sheets: pendingSheets(this.ledger, playerId).map((s) => ({
+        id: s.id, amount: s.amount, reason: s.reason, createdAt: s.createdAt,
+        origin: { ...s.origin, ...(s.origin.playerId ? { name: this.player(s.origin.playerId)?.name } : {}) },
+      })),
+    };
+  }
+
+  /* ---------------- Persistance ---------------- */
+
+  snapshot(): RoomSnapshot {
+    return {
+      format: 1,
+      savedAt: this.clock(),
+      code: this.code,
+      hostToken: this.hostToken,
+      phase: this.phase,
+      version: this.version,
+      players: this.players.map(({ sockets: _s, ...p }) => p),
+      order: this.order,
+      board: this.board,
+      orderShownUntil: this.orderShownUntil,
+      lastActivity: this.lastActivity,
+      actions: [...this.actions],
+      settings: this.settings,
+      ledger: this.ledger,
+      pause: this.pause,
+      log: this.log,
+    };
+  }
+
+  /**
+   * Recrée une salle depuis son instantané. Le temps passé serveur arrêté
+   * compte comme une pause : chaque animation reprend avec son temps restant.
+   * Aucun téléphone n'est connecté tant qu'il ne s'est pas réidentifié.
+   */
+  static restore(snap: RoomSnapshot, rng: Rng, opts: RoomOptions = {}): Room {
+    const r = new Room(snap.code, rng, opts, snap.hostToken);
+    r.phase = snap.phase;
+    r.version = snap.version;
+    r.players = snap.players.map((p) => ({ ...p, sockets: new Set<string>() }));
+    r.order = snap.order;
+    r.board = snap.board;
+    r.orderShownUntil = snap.orderShownUntil;
+    r.lastActivity = snap.lastActivity;
+    r.actions = new Map(snap.actions);
+    r.settings = snap.settings;
+    r.ledger = snap.ledger;
+    r.pause = snap.pause;
+    r.log = snap.log;
+    if (!r.frozen) r.shiftTimes(r.clock() - snap.savedAt);
+    r.touch('restore', `instantané v${snap.version}`);
+    return r;
   }
 
   private mustPlayer(id: string) {
@@ -243,9 +526,33 @@ export class Room {
   }
 }
 
+/** Expiration : salle en attente inactive depuis 2 h, partie inactive depuis 12 h. */
+export function isExpired(phase: Phase, lastActivity: number, now: number) {
+  return now - lastActivity > (phase === 'lobby' ? 2 : 12) * 3600_000;
+}
+
 export class RoomRegistry {
   private rooms = new Map<string, Room>();
-  constructor(private rng: Rng, private roomOptions: RoomOptions = {}) {}
+  constructor(private rng: Rng, private roomOptions: RoomOptions = {}, private store?: RoomStore) {}
+
+  /** Recharge les parties enregistrées (après un redémarrage du serveur). */
+  restore(now = Date.now()): Room[] {
+    if (!this.store) return [];
+    const out: Room[] = [];
+    for (const snap of this.store.loadAll()) {
+      if (isExpired(snap.phase, snap.lastActivity, now)) { this.store.remove(snap.code); continue; }
+      const room = Room.restore(snap, this.rng, this.roomOptions);
+      this.rooms.set(room.code, room);
+      this.persist(room);
+      out.push(room);
+    }
+    return out;
+  }
+
+  persist(room: Room) {
+    if (!this.store || this.rooms.get(room.code) !== room) return;
+    try { this.store.save(room.snapshot()); } catch (e) { console.error(`Sauvegarde de ${room.code} impossible :`, e); }
+  }
 
   create(): Room {
     for (let attempt = 0; attempt < 1000; attempt++) {
@@ -254,6 +561,7 @@ export class RoomRegistry {
       if (!this.rooms.has(code)) {
         const room = new Room(code, this.rng, this.roomOptions);
         this.rooms.set(code, room);
+        this.persist(room);
         return room;
       }
     }
@@ -264,19 +572,25 @@ export class RoomRegistry {
     return this.rooms.get(code);
   }
 
+  all() {
+    return [...this.rooms.values()];
+  }
+
   get size() {
     return this.rooms.size;
   }
 
   /**
    * Expiration : une salle en attente sans activité depuis 2 h, ou une partie
-   * sans activité depuis 12 h, est supprimée. Une partie active n'est jamais supprimée.
+   * sans activité depuis 12 h, est supprimée (avec son instantané).
+   * Une partie active n'est jamais supprimée.
    */
   sweep(now = Date.now()) {
     for (const [code, r] of this.rooms) {
-      const idle = now - r.lastActivity;
-      const limit = r.phase === 'lobby' ? 2 * 3600_000 : 12 * 3600_000;
-      if (idle > limit) this.rooms.delete(code);
+      if (isExpired(r.phase, r.lastActivity, now)) {
+        this.rooms.delete(code);
+        this.store?.remove(code);
+      }
     }
   }
 }

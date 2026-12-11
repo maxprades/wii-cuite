@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from 'react';
+import type { PublicRoom } from '@wii-cuite/shared';
+import { AvatarThumb } from '../common/AvatarThumb.tsx';
+import { call, newActionId } from '../common/socket.ts';
+
+/**
+ * Les deux seules commandes de jeu du Mac pendant la partie (section 2.2) :
+ * Pause / Reprendre et Passer. Discrètes, en bas à droite, avec ce que
+ * Passer ferait maintenant écrit à côté.
+ */
+export function GameControls({ room }: { room: PublicRoom }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  // Un identifiant d'action par étape visée : un double clic ne passe jamais deux étapes.
+  const skipId = useRef<{ target: string; id: string } | null>(null);
+  // Quand l'étape change, Passer se réarme après un court instant : un double clic ne passe jamais deux étapes.
+  const target = room.skip?.target ?? null;
+  const [armed, setArmed] = useState<string | null>(target);
+  useEffect(() => {
+    const id = setTimeout(() => setArmed(target), 700);
+    return () => clearTimeout(id);
+  }, [target]);
+  const finished = room.phase === 'board' && room.board?.step === 'victory';
+  if (room.phase === 'lobby' || finished) return null;
+
+  const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(null), 2500); };
+  const togglePause = async () => {
+    setBusy(true);
+    const r = await call('host:pause', { actionId: newActionId(), paused: !room.pause.manual });
+    setBusy(false);
+    if (!r.ok) flash(r.error);
+  };
+  const skip = async () => {
+    if (!room.skip || armed !== room.skip.target) return;
+    if (skipId.current?.target !== room.skip.target) skipId.current = { target: room.skip.target, id: newActionId() };
+    setBusy(true);
+    const r = await call<{ label: string }>('host:skip', { actionId: skipId.current.id, target: room.skip.target });
+    setBusy(false);
+    flash(r.ok ? `Passé : ${r.label}` : r.error);
+  };
+  const demo = async () => {
+    const r = await call('host:demo', { actionId: newActionId() });
+    if (!r.ok) flash(r.error);
+  };
+
+  return (
+    <div className="game-controls" role="toolbar" aria-label="Commandes de l’hôte">
+      {msg && <div className="gc-msg">{msg}</div>}
+      {room.demo && room.phase === 'board' && <button className="gc-btn demo" onClick={demo} title="Envoie des fiches de test (WII_DEMO=1)">Démo fiches</button>}
+      <button className="gc-btn" disabled={busy} onClick={togglePause} aria-pressed={room.pause.manual}>
+        {room.pause.manual ? '▶ Reprendre' : '❚❚ Pause'}
+      </button>
+      <button className="gc-btn" disabled={busy || !room.skip || armed !== target} onClick={skip} title={room.skip ? `Passer : ${room.skip.label}` : 'Rien à passer'}>
+        ⏭ Passer
+        <small>{room.skip ? room.skip.label : room.pause.manual ? 'en pause' : 'rien à passer'}</small>
+      </button>
+    </div>
+  );
+}
+
+/** Voile de pause : pause manuelle et attente des fiches sont deux états distincts. */
+export function PauseOverlay({ room }: { room: PublicRoom }) {
+  const byId = new Map(room.players.map((p) => [p.id, p]));
+  const waiting = room.pause.sheets;
+  if (!room.pause.manual && waiting.length === 0) return null;
+  return (
+    <div className={`pause-veil ${room.pause.manual ? 'manual' : ''}`} aria-live="polite">
+      <div className="pause-card panel">
+        {room.pause.manual && <div className="pause-title">Pause</div>}
+        {waiting.length > 0 && (
+          <>
+            <div className="pause-sub">{room.pause.manual ? 'Fiches encore en attente' : 'Petite pause : fiches en cours'}</div>
+            <div className="pause-who">
+              {waiting.map(({ playerId, count }) => {
+                const p = byId.get(playerId);
+                if (!p) return null;
+                return (
+                  <div key={playerId} className="pw">
+                    <AvatarThumb id={p.avatarId} size={78} mood="idle" />
+                    <b>{p.name}</b>
+                    <span>{count} fiche{count > 1 ? 's' : ''} sur son téléphone{!p.connected && ' · hors ligne'}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="pause-note">Valider ou Passer : même effet sur la partie. Le jeu reprend dès que tout est traité.</div>
+          </>
+        )}
+        {room.pause.manual && <div className="pause-note">Tout est figé. Touchez « Reprendre » sur le Mac pour continuer.</div>}
+      </div>
+    </div>
+  );
+}

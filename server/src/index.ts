@@ -16,7 +16,16 @@ const seed = process.env.WII_SEED ? Number(process.env.WII_SEED) : undefined;
 const speed = process.env.WII_SPEED ? Number(process.env.WII_SPEED) : undefined;
 if (seed !== undefined || speed !== undefined) console.warn(`🧪 Mode test : graine ${seed ?? 'aucune'}, vitesse ×${speed ?? 1}`);
 
-const app = createApp({ port, publicUrl, staticDir: join(here, '../../client/dist'), rng: seed !== undefined ? seededDiceRng(seed) : undefined, speed });
+// Instantanés des parties : un redémarrage du serveur ne perd pas la soirée.
+const dataDir = process.env.WII_DATA_DIR || join(here, '../../.data/rooms');
+const demo = process.env.WII_DEMO === '1';
+if (demo) console.warn('🧪 Bouton « Démo fiches » activé (WII_DEMO=1)');
+
+const app = createApp({ port, publicUrl, staticDir: join(here, '../../client/dist'), rng: seed !== undefined ? seededDiceRng(seed) : undefined, speed, dataDir, demo });
 await app.listen();
+console.log(`💾 Parties enregistrées dans ${dataDir} (${app.registry.size} reprise(s))`);
+const stop = async () => { await app.close(); process.exit(0); };
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
 console.log(`🍹 Wii Cuite écoute sur http://localhost:${port}`);
 if (publicUrl) console.log(`🌍 Adresse publique pour les téléphones : ${publicUrl}`);
