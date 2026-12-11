@@ -3,6 +3,7 @@ import type { PublicRoom } from '@wii-cuite/shared';
 import { call, getSocket } from '../common/socket.ts';
 import { Lobby } from './Lobby.tsx';
 import { OrderStage } from './OrderStage.tsx';
+import { BoardStage } from './board/BoardStage.tsx';
 import './tv.css';
 
 const HOST_KEY = 'wii-cuite:host';
@@ -78,6 +79,8 @@ export default function TvApp() {
           <Clouds />
           <Lobby room={room} onNewGame={create} />
         </>
+      ) : room.phase === 'board' && room.board ? (
+        <BoardStage room={room} onNewGame={create} />
       ) : (
         <OrderStage room={room} onNewGame={create} />
       )}

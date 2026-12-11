@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
 const port = Number(process.env.E2E_PORT ?? 3100);
+/** Second serveur pour le plateau : dés reproductibles et animations accélérées (×2,5). */
+export const BOARD_PORT = port + 1;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -12,9 +14,16 @@ export default defineConfig({
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
     },
   },
-  webServer: {
-    command: `PORT=${port} NODE_ENV=production npx tsx server/src/index.ts`,
-    url: `http://localhost:${port}/api/health`,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command: `PORT=${port} NODE_ENV=production npx tsx server/src/index.ts`,
+      url: `http://localhost:${port}/api/health`,
+      reuseExistingServer: false,
+    },
+    {
+      command: `PORT=${BOARD_PORT} NODE_ENV=production WII_SEED=${process.env.WII_SEED ?? 7} WII_SPEED=2.5 npx tsx server/src/index.ts`,
+      url: `http://localhost:${BOARD_PORT}/api/health`,
+      reuseExistingServer: false,
+    },
+  ],
 });

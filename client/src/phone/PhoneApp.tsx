@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AVATARS, FAMILY_LABELS, getAvatar, roomCodeSchema, type AvatarFamily, type PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
 import { call, getSocket, newActionId } from '../common/socket.ts';
+import { BoardScreen } from './BoardScreen.tsx';
 import './phone.css';
 
 const tokenKey = (code: string) => `wii-cuite:player:${code}`;
@@ -72,6 +73,7 @@ export default function PhoneApp() {
       {screen === 'room' && room && meP && !editing && (
         room.phase === 'lobby'
           ? <LobbyWait room={room} me={meP.id} onEdit={() => setEditing(true)} onLeft={() => { localStorage.removeItem(tokenKey(room.code)); setMe(null); setScreen('profile'); }} />
+          : room.phase === 'board' && room.board ? <BoardScreen room={room} me={meP.id} />
           : <OrderScreen room={room} me={meP.id} />
       )}
       {screen === 'room' && (!room || !meP) && <div className="center"><div className="spinner" /></div>}
