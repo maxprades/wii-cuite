@@ -21,6 +21,7 @@ test.beforeAll(async () => {
   server = spawn('node_modules/.bin/tsx', ['server/src/index.ts'], {
     env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production', WII_DATA_DIR: DATA, WII_DEMO: '1', WII_SEED: '5', WII_SPEED: '1.3' },
     stdio: 'ignore',
+    detached: true,
   });
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(`${BASE}/api/health`)).ok) return; } catch { /* pas encore prêt */ }
@@ -28,7 +29,8 @@ test.beforeAll(async () => {
   }
   throw new Error('Serveur de test injoignable');
 });
-test.afterAll(() => { server?.kill('SIGKILL'); });
+// Groupe de processus entier : tsx lance un second processus node qui survivrait sinon.
+test.afterAll(() => { if (server?.pid) { try { process.kill(-server.pid, 'SIGKILL'); } catch { server.kill('SIGKILL'); } } });
 
 async function phone(browser: Browser) {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined } as never);
@@ -208,11 +210,10 @@ test('Autoroute et mystères joués depuis les téléphones', async ({ browser }
   await mac.screenshot({ path: `${SHOTS}/mac-12-coffres.png` });
   await tom.locator('.chest-btn').nth(2).click();
   await expect(mac.locator('.chest.open')).toHaveCount(3, { timeout: 10_000 });
-  await mac.waitForTimeout(700);
-  await mac.screenshot({ path: `${SHOTS}/mac-13-coffres-ouverts.png` });
-  // Même coffre, même résultat : Max et Léa ont la même ligne sur le Mac.
-  const lineOf = (n: string) => mac.locator('.mys-p', { hasText: n }).locator('.tone').getAttribute('class');
+  // Même coffre, même résultat : Max et Léa ont la même ligne sur le Mac (lue aussitôt, avant la suite du tour).
+  const lineOf = (n: string) => mac.locator('.mys-p', { hasText: n }).locator('.tone').getAttribute('class', { timeout: 3000 });
   expect(await lineOf('Max')).toBe(await lineOf('Léa'));
+  await mac.screenshot({ path: `${SHOTS}/mac-13-coffres-ouverts.png` });
   await waitRoll();
 
   expect(errors).toEqual([]);

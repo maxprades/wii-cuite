@@ -304,7 +304,8 @@ export class Room {
     this.assertRunning();
     const player = activePlayer(b);
     const here = DISTANCE_TO_FINISH[b.pawns[player]!.tile]!;
-    if (kind === 'mystere' && !b.hidden) b.hidden = placeMysteries(this.ctx, occupiedTiles(b), MYSTERY_FREQ_SHARE[this.gameOptions.mysteryFreq]);
+    // Emplacements des mystères posés d'avance : le tirage truqué de la démo vise l'effet, pas ce placement.
+    if (!b.hidden) b.hidden = placeMysteries(this.ctx, occupiedTiles(b), MYSTERY_FREQ_SHARE[this.gameOptions.mysteryFreq]);
     const tiles = BOARD.tiles.filter((t) => (kind === 'mystere' ? b.hidden!.spots.includes(t.id) : t.kind === kind));
     const tile = (tiles.find((t) => DISTANCE_TO_FINISH[t.id]! < here) ?? tiles[0]!).id;
     const tileKind = BOARD.tiles[tile]!.kind;

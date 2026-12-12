@@ -21,6 +21,7 @@ test.beforeAll(async () => {
   server = spawn('node_modules/.bin/tsx', ['server/src/index.ts'], {
     env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production', WII_DATA_DIR: DATA, WII_DEMO: '1', WII_SEED: '5', WII_SPEED: '1.3' },
     stdio: 'ignore',
+    detached: true,
   });
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(`${BASE}/api/health`)).ok) return; } catch { /* pas encore prêt */ }
@@ -28,7 +29,8 @@ test.beforeAll(async () => {
   }
   throw new Error('Serveur de test injoignable');
 });
-test.afterAll(() => { server?.kill('SIGKILL'); });
+// Groupe de processus entier : tsx lance un second processus node qui survivrait sinon.
+test.afterAll(() => { if (server?.pid) { try { process.kill(-server.pid, 'SIGKILL'); } catch { server.kill('SIGKILL'); } } });
 
 async function phone(browser: Browser) {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined } as never);

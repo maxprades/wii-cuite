@@ -102,7 +102,7 @@ test('partie complète sur l’île : dé, bifurcations, rechargements, arrivée
     // Tout ce qui n'est ni le dé, ni un chemin, ni une fiche (testés ici depuis les téléphones) est passé.
     const label = ((await skip.textContent().catch(() => '')) ?? '').replace(/^.*Passer/, '').trim();
     if (process.env.E2E_DEBUG && (label !== lastLabel || i % 50 === 0)) { console.log(new Date().toISOString().slice(11, 19), label); lastLabel = label; }
-    if (label && !/^(dé de|choix de|fiche de|rien à passer|en pause|animation du déplacement|annonce de la case|présentation)/.test(label)) await skip.click({ timeout: 1500, force: true }).catch(() => {});
+    if (label && !/^(dé de|choix de|fiche de|rien à passer|en pause|animation du déplacement|annonce de la case|présentation)/.test(label)) await skip.dispatchEvent('click', {}, { timeout: 1500 }).catch(() => {}); // clic direct : le Mac émulé sans GPU traite mal les clics souris pendant le rendu 3D
     await mac.waitForTimeout(120);
   }
 
