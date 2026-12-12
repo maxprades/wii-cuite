@@ -42,11 +42,49 @@ export function GameControls({ room }: { room: PublicRoom }) {
     const r = await call('host:demo', { actionId: newActionId() });
     if (!r.ok) flash(r.error);
   };
+  const demoLand = async (value: string) => {
+    const [kind, game, mode] = value.split(':');
+    const teams = kind === 'minijeu' && game ? { teams: mode === 'equipes' } : {};
+    const r = await call('host:demo', { actionId: newActionId(), land: { kind, ...(game ? { game } : {}), ...teams } });
+    if (!r.ok) flash(r.error);
+  };
 
   return (
     <div className="game-controls" role="toolbar" aria-label="Commandes de l’hôte">
       {msg && <div className="gc-msg">{msg}</div>}
       {room.demo && room.phase === 'board' && <button className="gc-btn demo" onClick={demo} title="Envoie des fiches de test (WII_DEMO=1)">Démo fiches</button>}
+      {room.demo && room.phase === 'board' && (
+        <select className="gc-btn demo" aria-label="Démo case" value="" disabled={room.board?.step !== 'roll'} onChange={(e) => e.target.value && demoLand(e.target.value)}>
+          <option value="">Démo case…</option>
+          <option value="piege">Piège</option>
+          <option value="defi:reflexe">Défi réflexe</option>
+          <option value="defi:calcul">Défi calcul</option>
+          <option value="defi:memoire">Défi mémoire</option>
+          <option value="defi:question">Défi question</option>
+          <option value="hasard:de">Hasard : dé</option>
+          <option value="hasard:enveloppes">Hasard : enveloppes</option>
+          <option value="hasard:roulette">Hasard : roulette</option>
+          <option value="attribution">Attribution</option>
+          <option value="autoroute">Autoroute</option>
+          <option value="mystere:buzzer">Mystère : buzzer</option>
+          <option value="mystere:des">Mystère : dés collectifs</option>
+          <option value="mystere:question">Mystère : question éclair</option>
+          <option value="mystere:calcul">Mystère : calcul éclair</option>
+          <option value="mystere:coffres">Mystère : trois coffres</option>
+          <option value="minijeu">Mini-jeu : roulette</option>
+          <option value="minijeu:nonante">Mini-jeu : le 99</option>
+          <option value="minijeu:pyramide">Mini-jeu : Pyramide</option>
+          <option value="minijeu:pyramide:equipes">Mini-jeu : Pyramide en équipes</option>
+          <option value="minijeu:carre">Mini-jeu : le Carré</option>
+          <option value="minijeu:tribunal">Mini-jeu : Tribunal</option>
+          <option value="minijeu:jamais">Mini-jeu : J’ai déjà / Jamais</option>
+          <option value="minijeu:quiz">Mini-jeu : Quiz</option>
+          <option value="minijeu:quiz:equipes">Mini-jeu : Quiz en équipes</option>
+          <option value="minijeu:pmu">Mini-jeu : PMU</option>
+          <option value="minijeu:roulette">Mini-jeu : Roulette</option>
+          <option value="minijeu:imposteur">Mini-jeu : Imposteur</option>
+        </select>
+      )}
       <button className="gc-btn" disabled={busy} onClick={togglePause} aria-pressed={room.pause.manual}>
         {room.pause.manual ? '▶ Reprendre' : '❚❚ Pause'}
       </button>

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode }
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getAvatar, type PublicPlayer, type PublicRoom } from '@wii-cuite/shared';
-import { ProvisionalFigure } from './Figure.tsx';
+import { Avatar3D } from '../common/avatar3d/Avatar3D.tsx';
 import { dieQuaternion, makeBark, makeDieFaces, makeGrass, makeSand, makeStone } from './textures.ts';
 
 const COLORS = ['#e8453c', '#2e7de1', '#2fb456', '#f5b400', '#a55eea', '#ff7f50'];
@@ -269,9 +269,9 @@ function PlayerSpot({ player, pos, awaiting, roll, rollCount, rank, done, color 
     const g = figure.current;
     if (!g || reduceMotion) return;
     const t = clock.getElapsedTime() + pos.x;
-    if (done && rank === 1) { g.position.y = 1.2 + Math.abs(Math.sin(t * 4)) * 0.9; g.rotation.y = Math.sin(t * 2) * 0.4; }
-    else if (done) { g.position.y = 1.2 + Math.abs(Math.sin(t * 2.5)) * 0.25 * (1 / rank); g.rotation.y = 0; }
-    else { g.position.y = 1.2 + Math.sin(t * 2) * 0.06; g.rotation.y = Math.sin(t * 0.9) * 0.25; }
+    if (done && rank === 1) g.rotation.y = Math.sin(t * 2) * 0.4;
+    else if (done) g.rotation.y = 0;
+    else g.rotation.y = Math.sin(t * 0.9) * 0.25;
   });
   return (
     <group position={pos}>
@@ -284,7 +284,7 @@ function PlayerSpot({ player, pos, awaiting, roll, rollCount, rank, done, color 
         <meshStandardMaterial color={color} />
       </mesh>
       <group ref={figure} position={[0, 1.2, 0]}>
-        <ProvisionalFigure avatarId={player.avatarId} />
+        <Avatar3D id={player.avatarId} anim={reduceMotion ? 'still' : done && rank === 1 ? 'joy' : 'idle'} seed={rank + pos.x} />
       </group>
       <Die value={roll?.value ?? null} rollCount={rollCount} awaiting={awaiting} visible={!done || true} />
       <Anchor id={player.id} />

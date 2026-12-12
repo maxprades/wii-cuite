@@ -67,3 +67,74 @@
 @media (prefers-reduced-motion: reduce) {
   .hint-card.pulse, .turn-banner .title.win { animation: none; }
 }
+
+/* ---------- Effets des cases (bloc 4) ---------- */
+.effect-card { width: 25em; padding: .9em 1.1em 1.1em; display: flex; flex-direction: column; align-items: center; gap: .6em; border: 5px solid var(--c); text-align: center; }
+.board-bottom:not(.side) .effect-card { width: auto; min-width: 24em; max-width: 40em; }
+.fx-head { display: flex; align-items: center; gap: .6em; align-self: stretch; }
+.fx-head > div { display: flex; flex-direction: column; text-align: left; line-height: 1.1; }
+.fx-head b { font-size: 1.6em; font-weight: 900; }
+.fx-kind { font-size: .8em; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+.fx-text { margin: 0; font-size: 1.15em; font-weight: 800; color: #435264; }
+.fx-badge { font-weight: 900; color: #fff; background: var(--c); padding: .15em .9em; border-radius: 999px; font-size: 1.2em; }
+.fx-ready { font-size: 1.9em; font-weight: 900; color: var(--c); animation: breathe 1.2s ease-in-out infinite; }
+.fx-ready.small { font-size: 1.2em; }
+.fx-q { font-size: 1.45em; font-weight: 900; line-height: 1.2; }
+.fx-q.calc { font-size: 3em; letter-spacing: .02em; }
+.fx-q.small { font-size: 1.05em; color: #435264; }
+.fx-choices { display: grid; grid-template-columns: 1fr 1fr; gap: .5em; align-self: stretch; }
+.fx-choice { display: flex; align-items: center; gap: .5em; background: var(--c); color: #fff; border-radius: .8em; padding: .45em .6em; font-weight: 900; font-size: 1.15em; text-align: left; text-shadow: 0 2px 0 rgba(0,0,0,.2); box-shadow: 0 .15em 0 rgba(0,0,0,.2); }
+.fx-choice b { background: #fff; color: var(--c); border-radius: 50%; width: 1.5em; height: 1.5em; display: grid; place-items: center; flex: none; text-shadow: none; }
+.fx-verdict { display: flex; align-items: center; justify-content: center; gap: .5em; flex-wrap: wrap; font-size: 1.7em; font-weight: 900; padding: .2em .9em; border-radius: 1em; color: #fff; }
+.fx-verdict small { flex-basis: 100%; font-size: .55em; opacity: .95; }
+.fx-verdict.win { background: var(--q-green); }
+.fx-verdict.lose { background: var(--q-red); }
+.fx-verdict.skip { background: #8a98a8; }
+.fx-answer { display: flex; flex-direction: column; gap: .1em; font-weight: 800; color: #435264; }
+.fx-visual { display: grid; place-items: center; min-height: 6em; }
+.fx-give { display: flex; flex-direction: column; align-items: center; gap: .4em; font-size: 1.2em; font-weight: 800; }
+.fx-targets { display: flex; gap: .4em; }
+.fx-card { background: linear-gradient(160deg, #fff, #ffe9f3); border: 4px solid var(--c); border-radius: 1.1em; padding: .8em 1.1em; max-width: 21em; box-shadow: 0 .3em 0 rgba(0,0,0,.12); transform: rotate(-2deg); animation: card-in .6s cubic-bezier(.2,1.6,.4,1); }
+.fx-card-t { font-size: 1.5em; font-weight: 900; color: var(--c); }
+.fx-card p { margin: .3em 0 .5em; font-weight: 800; color: #435264; font-size: 1.1em; }
+.fx-card-o { display: inline-block; font-weight: 900; font-size: 1.3em; color: #fff; padding: .1em .8em; border-radius: 999px; background: #8a98a8; }
+.fx-card-o.take { background: var(--q-red); }
+.fx-card-o.give { background: var(--q-green); }
+@keyframes card-in { from { transform: rotate(-14deg) scale(.4); opacity: 0; } }
+
+
+
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-ready, .die2d.rolling, .fx-card { animation: none; }
+  .wheel svg { transition: none !important; }
+}
+
+/* ---------- Autoroute et mystères (bloc 5) ---------- */
+.auto-row { display: flex; gap: .45em; }
+.auto-slot { display: flex; flex-direction: column; align-items: center; gap: .15em; font-weight: 900; color: #8a98a8; }
+.auto-info { display: flex; gap: 1em; font-weight: 900; color: #435264; }
+.mystery-card { width: auto; min-width: 34em; max-width: 56em; border-color: #a55eea; background: linear-gradient(170deg, #fff, #f3e9ff); }
+.mys-head { justify-content: center; flex-direction: column; align-items: center; }
+.mys-intro { display: flex; flex-direction: column; align-items: center; gap: .2em; }
+.mys-intro p { margin: .2em 0; font-size: 1.3em; font-weight: 800; color: #435264; }
+.mys-intro small { font-weight: 800; color: #6a7a90; }
+.mys-bang { font-size: 3.2em; font-weight: 900; color: #fff; background: linear-gradient(#c084fc, #7c3aed); padding: 0 .6em; border-radius: .4em; transform: rotate(-3deg); text-shadow: 0 4px 0 rgba(0,0,0,.25); animation: mys-pop .7s cubic-bezier(.2,1.8,.4,1); }
+.mys-title { font-size: 2.2em; font-weight: 900; color: #7c3aed; }
+@keyframes mys-pop { from { transform: scale(.2) rotate(-20deg); opacity: 0; } }
+.mys-roster { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em; }
+.mys-p { display: flex; flex-direction: column; align-items: center; min-width: 5.5em; padding: .3em .5em; border-radius: .9em; background: #fff; border: 3px solid #e5dcf5; }
+.mys-p b { font-size: .95em; }
+.mys-p small { font-weight: 900; color: #8a98a8; }
+.mys-p.done { border-color: var(--q-green); }
+.mys-p.done small { color: var(--q-green); }
+.mys-p.star { border-color: #ffc61a; box-shadow: 0 0 0 4px #ffe58a; }
+.mys-p.off { opacity: .55; }
+.mys-p .tone.good { color: var(--q-green); }
+.mys-p .tone.bad { color: var(--q-red); }
+.mys-p .tone.neutral { color: #6a7a90; }
+.mys-p.dice .two-dice { display: flex; gap: .25em; margin: .2em 0; }
+.mys-p.dice .sum { font-size: 1.5em; font-weight: 900; }
+.mys-chests { display: flex; gap: 1.4em; margin-top: 1em; }
+.traffic.big i { width: 5.5em; height: 5.5em; }
+@media (prefers-reduced-motion: reduce) { .mys-bang { animation: none; } }

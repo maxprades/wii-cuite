@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { getAvatar, type PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
 import { call, newActionId } from '../common/socket.ts';
+import { SettingsPanel } from './Settings.tsx';
 
 interface NetConfig { publicUrl: string | null; lanUrl: string | null }
 
@@ -33,6 +34,7 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
   const url = join ? `${join.base}/j/${room.code}` : '';
   const [qr, setQr] = useState('');
   const [startError, setStartError] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   useEffect(() => {
     if (!url) return;
     QRCode.toDataURL(url, { margin: 1, width: 600, errorCorrectionLevel: 'M', color: { dark: '#1d2433', light: '#ffffff' } }).then(setQr);
@@ -88,8 +90,10 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
         })}
       </section>
 
+      {showSettings && <SettingsPanel room={room} onClose={() => setShowSettings(false)} />}
       <footer>
         <DrinkSettings room={room} />
+        <button className="btn ghost st-open" onClick={() => setShowSettings(true)}>⚙️ Réglages</button>
         <span className="why">{startError ?? why}</span>
         <button className="btn primary" disabled={!canStart} onClick={start}>Lancer la partie</button>
       </footer>

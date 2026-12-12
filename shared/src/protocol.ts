@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { AVATAR_IDS } from './avatars.ts';
 import type { BoardState } from './board/game.ts';
 import { MAX_CAP, type GameSettings, type SheetOrigin } from './engine/ledger.ts';
+import type { PublicGame } from './games/session.ts';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -46,11 +47,56 @@ export const schemas = {
   playerRoll: z.object({ actionId: actionIdSchema, round: z.number().int().min(1) }),
   boardRoll: z.object({ actionId: actionIdSchema, turn: z.number().int().min(1) }),
   boardChoose: z.object({ actionId: actionIdSchema, turn: z.number().int().min(1), choice: z.union([z.literal(0), z.literal(1)]) }),
-  hostSettings: z.object({ drinkMode: z.enum(['drinks', 'points']), cap: z.number().int().min(1).max(MAX_CAP) }),
+  hostSettings: z.object({
+    drinkMode: z.enum(['drinks', 'points']), cap: z.number().int().min(1).max(MAX_CAP),
+    /** Réglages des mini-jeux (bornés côté serveur). */
+    games: z.record(z.string(), z.unknown()).optional(),
+  }),
   hostPause: z.object({ actionId: actionIdSchema, paused: z.boolean() }),
   /** `target` = étape visée telle que le Mac la voit : un second appui sur une étape déjà passée est refusé. */
   hostSkip: z.object({ actionId: actionIdSchema, target: z.string().min(1).max(120) }),
-  hostDemo: z.object({ actionId: actionIdSchema }),
+  hostDemo: z.object({
+    actionId: actionIdSchema,
+    /** Démonstration d'une case : le joueur actif est posé dessus (WII_DEMO=1). */
+    land: z.object({
+      kind: z.enum(['piege', 'defi', 'hasard', 'attribution', 'autoroute', 'mystere', 'minijeu']),
+      game: z.enum(['reflexe', 'calcul', 'memoire', 'question', 'de', 'enveloppes', 'roulette', 'buzzer', 'des', 'coffres',
+        'nonante', 'pyramide', 'carre', 'tribunal', 'jamais', 'quiz', 'pmu', 'imposteur']).optional(),
+      /** Mini-jeu : forcer le mode équipes. */
+      teams: z.boolean().optional(),
+    }).optional(),
+  }),
+  boardEffect: z.object({
+    actionId: actionIdSchema,
+    turn: z.number().int().min(1),
+    act: z.discriminatedUnion('type', [
+      z.object({
+        type: z.literal('answer'),
+        answer: z.object({
+          choice: z.number().int().min(0).max(3).optional(),
+          sequence: z.array(z.number().int().min(0).max(3)).max(12).optional(),
+          reactionMs: z.number().min(0).max(60_000).optional(),
+          early: z.boolean().optional(),
+        }),
+      }),
+      z.object({ type: z.literal('go') }),
+      z.object({ type: z.literal('pick'), value: z.union([z.literal(0), z.literal(1)]) }),
+      z.object({ type: z.literal('give'), to: z.string().min(1).max(64) }),
+      z.object({ type: z.literal('guess'), value: z.enum(['plus', 'moins']) }),
+      z.object({ type: z.literal('buzz'), reactionMs: z.number().min(0).max(60_000).optional(), early: z.boolean().optional() }),
+      z.object({ type: z.literal('roll') }),
+      z.object({ type: z.literal('chest'), value: z.union([z.literal(0), z.literal(1), z.literal(2)]) }),
+    ]),
+  }),
+  boardGame: z.object({
+    actionId: actionIdSchema,
+    turn: z.number().int().min(1),
+    act: z.discriminatedUnion('type', [
+      z.object({ type: z.literal('give'), to: z.string().min(1).max(64) }),
+      // Le contenu est validé par les règles du jeu en cours.
+      z.object({ type: z.literal('play'), act: z.record(z.string(), z.unknown()) }),
+    ]),
+  }),
   playerSheet: z.object({ sheetId: z.string().min(1).max(64), decision: z.enum(['validated', 'skipped']) }),
 };
 
@@ -105,7 +151,7 @@ export interface PublicOrder {
 }
 
 /** Plateau tel que tout le monde le voit : positions, tour, animation et choix en cours. */
-export type PublicBoard = Omit<BoardState, 'pawns'> & { pawns: Record<string, { tile: number }> };
+export type PublicBoard = Omit<BoardState, 'pawns' | 'secret' | 'hidden' | 'game' | 'seen'> & { pawns: Record<string, { tile: number }>; secret?: undefined; hidden?: undefined; seen?: undefined; game: PublicGame };
 
 /** Projection publique : seule information envoyée au Mac et diffusée à la salle. */
 export interface PublicRoom {
@@ -133,6 +179,8 @@ export interface PrivateView {
   /** Mes fiches en attente, à traiter l'une après l'autre. */
   sheets: PrivateSheet[];
   serverNow: number;
+  /** Ma vue privée du mini-jeu en cours (main, mot secret, choix verrouillé…). */
+  game: unknown;
 }
 
 export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -162,4 +210,6 @@ export interface ClientToServer {
   'player:roll': (p: unknown, ack: (r: Ack<{ value: number }>) => void) => void;
   'player:boardRoll': (p: unknown, ack: (r: Ack<{ value: number }>) => void) => void;
   'player:choose': (p: unknown, ack: (r: Ack<{ choice: 0 | 1 }>) => void) => void;
+  'player:effect': (p: unknown, ack: (r: Ack) => void) => void;
+  'player:game': (p: unknown, ack: (r: Ack) => void) => void;
 }

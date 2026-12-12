@@ -151,6 +151,11 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 | 1. Connexion Mac + téléphones, action commune | **Validé par Maxime** | 11/12/2026 |
 | 2. L’île 3D et les déplacements | **Validé par Maxime** | 11/12/2026 |
 | 3. Moteur commun : pause, Passer, fiches, reconnexion, sauvegarde | **Validé par Maxime** | 11/12/2026 |
+| 4. Cases du plateau : pièges, défis solo, hasard, attributions | **Fusionné** (Maxime a demandé d'enchaîner les blocs sans validation intermédiaire) | 12/12/2026 |
+| 5. Autoroute et cinq événements mystère | **Fusionné** | 12/12/2026 |
+| 6. Les 30 avatars 3D et leurs animations | **Fusionné** | 12/12/2026 |
+| 7. Les neuf mini-jeux et leurs contenus | **Fusionné** | 12/12/2026 |
+| 8. Réglages avant partie, accessibilité, performances, documentation | **Fusionné** | 12/12/2026 |
 
 ### Bloc 1 — ce qui est en place
 - Salle avec code de 4 lettres (sans I ni O), QR code, saisie manuelle du code, 2 à 6 joueurs, 7ᵉ refusé, nouveaux venus refusés après le lancement.
@@ -198,3 +203,45 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 - Aucune case ni aucun mini-jeu ne crée encore de fiche : bouton « Démo fiches » avec `WII_DEMO=1` pour essayer.
 - Les points apparaissent dans le classement du Mac mais ne servent encore à rien (ils serviront aux mini-jeux et aux bilans).
 - En mode Internet, un redémarrage relance un tunnel avec une nouvelle adresse : le Mac retrouve sa partie, les téléphones doivent rouvrir le nouveau lien (leur identité est conservée sur le téléphone).
+
+### Bloc 4 — ce qui est en place
+- Effets des cases dans `shared/src/board/effects.ts` (règles pures, aléatoire injecté par le serveur), nouvelle étape `effect` de la machine à états du plateau.
+- **Pièges** (8 cases, une définition par case) : reculer de 2 ou 3, chute jusqu'à l'étage inférieur, retour à la bifurcation. Le recul se fait sur l'historique réel du pion (l'arrivée exacte reste déterministe). La case d'arrivée d'un piège n'est jamais résolue : un seul effet de case par tour, aucune boucle (critère 9).
+- **Défis solo** joués sur le téléphone, suivis par tout le salon sur le Mac : réflexe (feu rouge puis vert à une heure fixée par le serveur, temps mesuré sur le téléphone, faux départ = raté), calcul mental (4 réponses proches), mémoire (5 couleurs à refaire), question (premier lot de 24 questions). Réussite = rien ; échec ou temps écoulé = 2 ; l'échec ne fait pas reculer. Les réponses attendues ne sont jamais publiées.
+- **Hasard** : dé du destin (1–2 prendre 2, 3–4 rien, 5–6 distribuer 2), deux enveloppes, petite roulette à 6 cases.
+- **Attribution** : 10 cartes humoristiques (prendre ou distribuer).
+- Distribuer = choix du destinataire par son avatar sur le téléphone (direct à 2 joueurs). Les fiches passent par `room.award` (plafond, mode points seuls, pause générale).
+- Passer : défi passé sans attribution, tirage fait pour l'absent, distribution annulée, animations écourtées.
+- `WII_DEMO=1` : menu « Démo case » sur le Mac pour essayer chaque effet sans attendre le dé.
+
+### Limites connues du bloc 4
+- Le réflexe est jugé sur le temps mesuré par le téléphone (juste pour la latence réseau, mais on fait confiance au téléphone).
+- Défis « question » : 24 questions dédiées (le quiz a sa propre banque de 253 questions).
+
+### Bloc 5 — ce qui est en place
+- **Autoroute** (case personnelle) : 5 cartes face cachée, « plus » ou « moins » à chaque étape, l'As le plus haut, valeur égale = réussite ; échec = on reçoit l'étape atteinte, réussite complète = on distribue.
+- **Mystères** cachés dans des cases ordinaires sans marqueur, déplacés après chaque déclenchement (`shared/src/board/mysteries.ts`) : Buzzer, Dés collectifs, Question éclair, Calcul éclair, Trois Coffres. Tous les humains jouent sur leur téléphone ; les derniers événements joués sortent moins souvent.
+
+### Bloc 6 — ce qui est en place
+- 30 personnages 3D construits en code (`client/src/common/avatar3d/`) : silhouettes, têtes, coiffures, accessoires et tics d'attente propres à chacun ; animations attente, marche, joie, surprise, chute, défaite.
+- Pions 3D sur l'île (marche pendant les déplacements, joie à l'arrivée, chute sur un piège), ordre de passage en 3D, vignettes PNG générées par `scripts/thumbs.mjs` pour les téléphones (aucune 3D sur téléphone).
+- Galerie `/studio` pour vérifier chaque personnage et chaque animation.
+
+### Bloc 7 — ce qui est en place
+- Moteur des mini-jeux (`shared/src/games/framework.ts`, `session.ts`) : roulette de sélection pondérée par la récence, introduction (courte si le jeu a déjà été vu), tirage 50/50 du mode équipes pour Quiz et Pyramide, distributions par avatar, bots jamais destinataires de fiches, Passer et pause génériques (toutes les échéances d'un jeu sont décalées à la reprise).
+- Les neuf jeux, chacun en module pur avec ses tests : Le 99, La Pyramide, Le Carré, Tribunal du mauvais goût, J'ai déjà / Je n'ai jamais, Quiz, PMU, Roulette, L'Imposteur. Écrans Mac dans neuf décors 3D (course de chevaux 3D pour le PMU) et télécommandes téléphone dédiées.
+- Contenus originaux : 253 questions de quiz sourcées, 251 affirmations, 185 paires de mots, 105 phrases et 514 réponses pour le Tribunal ([guide et licences](docs/CONTENU.md)).
+- Test de bout en bout `e2e/block7.spec.ts` : chaque jeu lancé par « Démo case », joué depuis 3 téléphones, captures dans `docs/captures/bloc7/`, fin par Passer, aucune erreur JavaScript.
+
+### Bloc 8 — ce qui est en place
+- Réglages avant partie sur le Mac (bouton ⚙️ du salon) : jeux activés, rangées de la Pyramide et taille du Carré avec aperçu et nombre de cartes, fréquence des mystères, mode équipes, gorgées ou points seuls ; réglages avancés (99, manches, affirmations, mémorisation). Bornés par le serveur ; la partie refuse de démarrer si aucun jeu activé n'est jouable.
+- Préférences du Mac : volume des bruitages (synthétisés, aucun fichier), animations réduites (suit aussi la préférence du système), contraste renforcé.
+- Documentation : README mis à jour, `docs/CONTENU.md` (cadre éditorial, ajout de contenus, inventaire des ressources et licences).
+
+### Limites connues (blocs 5 à 8)
+- Les mini-jeux et la 3D ont été vérifiés dans un Chrome émulé sans carte graphique (rendu logiciel, quelques images par seconde) : la fluidité réelle et le son doivent être vérifiés sur le Mac.
+- Longueur du parcours, niveaux et catégories de contenus ne sont pas réglables (carte unique de 104 cases ; le quiz tire dans toutes les catégories).
+- Les durées d'action sont fixes par jeu (seule la mémorisation du Carré est réglable).
+- Tribunal : les bots choisissent leurs réponses au hasard (pas d'étiquettes de ton).
+- Le 99 : un humain absent joue automatiquement le coup le plus prudent quand son temps est écoulé.
+- Les textes adultes ont été relus une fois ; une relecture humaine avant une soirée est conseillée.

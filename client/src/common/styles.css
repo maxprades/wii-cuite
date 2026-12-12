@@ -42,15 +42,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.small { font-size: .85em; padding: .45em 1em; }
 
 /* ---------- Avatars ---------- */
-.avatar-thumb { overflow: visible; }
-.avatar-thumb.mood-idle .av-head { transform-origin: 50% 60%; animation: av-bob 2.4s ease-in-out infinite; }
-.avatar-thumb.mood-idle .av-body { transform-origin: 50% 100%; animation: av-squash 2.4s ease-in-out infinite; }
-.avatar-thumb.mood-happy .av-head, .avatar-thumb.mood-happy .av-body { transform-origin: 50% 100%; animation: av-jump .7s cubic-bezier(.3,1.6,.5,1) infinite alternate; }
-.avatar-thumb .av-eyes { transform-origin: 50% 38%; transform-box: fill-box; animation: av-blink 4.2s infinite; }
-@keyframes av-bob { 0%,100% { transform: rotate(-4deg) translateY(0); } 50% { transform: rotate(5deg) translateY(-2px); } }
-@keyframes av-squash { 0%,100% { transform: scale(1, 1); } 50% { transform: scale(1.04, .97); } }
-@keyframes av-jump { from { transform: translateY(0) scale(1.05, .95); } to { transform: translateY(-10px) scale(.97, 1.04); } }
-@keyframes av-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.avatar-thumb { display: inline-block; position: relative; flex: none; line-height: 0; }
+.avatar-thumb img { width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 96%; user-select: none; -webkit-user-drag: none; }
+.avatar-thumb.mood-idle img { animation: av-squash 2.4s ease-in-out infinite; }
+.avatar-thumb.mood-happy img { animation: av-jump .7s cubic-bezier(.3,1.6,.5,1) infinite alternate; }
+.avatar-thumb.mood-sad img { filter: saturate(.55) brightness(.92); transform: rotate(-6deg) translateY(4%); }
+@keyframes av-squash { 0%,100% { transform: scale(1, 1) rotate(-1.5deg); } 50% { transform: scale(1.03, .97) rotate(1.5deg); } }
+@keyframes av-jump { from { transform: translateY(0) scale(1.05, .95); } to { transform: translateY(-9%) scale(.97, 1.04); } }
 
 @media (prefers-reduced-motion: reduce) {
   .avatar-thumb *, .avatar-thumb { animation: none !important; }

@@ -214,10 +214,11 @@ export function createApp(opts: AppOptions) {
     });
 
     on('host:demo', (p) => {
-      const { actionId } = schemas.hostDemo.parse(p);
+      const { actionId, land } = schemas.hostDemo.parse(p);
       const room = hostRoom(s);
       const before = room.version;
-      room.demoAwards(actionId);
+      if (land) room.demoLand(actionId, land.kind, land.game, land.teams);
+      else room.demoAwards(actionId);
       if (room.version !== before) broadcast(room);
     });
 
@@ -312,6 +313,22 @@ export function createApp(opts: AppOptions) {
       const chosen = room.boardChoose(playerId, actionId, turn, choice);
       if (room.version !== before) broadcast(room);
       return { choice: chosen };
+    });
+
+    on('player:effect', (p) => {
+      const { actionId, turn, act } = schemas.boardEffect.parse(p);
+      const { room, playerId } = playerRoom(s);
+      const before = room.version;
+      room.boardEffect(playerId, actionId, turn, act);
+      if (room.version !== before) broadcast(room);
+    });
+
+    on('player:game', (p) => {
+      const { actionId, turn, act } = schemas.boardGame.parse(p);
+      const { room, playerId } = playerRoom(s);
+      const before = room.version;
+      room.boardGame(playerId, actionId, turn, act);
+      if (room.version !== before) broadcast(room);
     });
 
     s.on('disconnect', () => {

@@ -141,16 +141,16 @@ describe('Passer (section 11.1)', () => {
 
   it('animation : finie tout de suite, conséquence inchangée', () => {
     const { room, a, rng } = onBoard();
-    rng.push(3);
+    rng.push(2);
     room.boardRoll(a, 'roll-a-0001', 1);
     expect(room.board!.step).toBe('move');
     room.skip('skip-000001', room.publicView().skip!.target);
     expect(room.board!.step).toBe('landed');
-    expect(room.board!.pawns[a]!.tile).toBe(3);
+    expect(room.board!.pawns[a]!.tile).toBe(2);
     room.skip('skip-000002', room.publicView().skip!.target);
     expect(room.board!.step).toBe('roll');
     expect(room.board!.current).toBe(1);
-    expect(room.board!.pawns[a]!.tile).toBe(3);
+    expect(room.board!.pawns[a]!.tile).toBe(2);
   });
 
   it('bifurcation bloquée : Chemin 1, le plus prudent, puis les cases restantes', () => {
@@ -246,5 +246,21 @@ describe('sauvegarde et reprise après redémarrage', () => {
     r.lastActivity = Date.now() - 3 * 3600_000;
     reg.persist(r);
     expect(new RoomRegistry(scriptedRng([]), {}, new RoomStore(dir)).restore()).toHaveLength(0);
+  });
+});
+
+describe('Réglages des mini-jeux', () => {
+  it('bornés par le serveur, et partie refusée si aucun jeu n’est jouable', () => {
+    let now = 1_000_000;
+    const room = new Room('WXYZ', scriptedRng([]), { clock: () => now });
+    const ps = [room.join('Alice', 'petit-patron'), room.join('Bob', 'humain-grenouille')];
+    ps.forEach((p) => room.setReady(p.id, true));
+    room.setSettings({ drinkMode: 'drinks', cap: 10, games: { pyramidRows: 99, enabled: ['imposteur'] } });
+    expect(room.settings.games).toMatchObject({ pyramidRows: 9, enabled: ['imposteur'] });
+    expect(room.canStart()).toMatchObject({ ok: false, reason: expect.stringMatching(/Imposteur demande 3/) });
+    room.setSettings({ drinkMode: 'points', cap: 5, games: { enabled: ['quiz', 'imposteur'] } });
+    expect(room.canStart().ok).toBe(true);
+    expect(room.settings.games!.pyramidRows).toBe(9);
+    now += 1;
   });
 });

@@ -2,7 +2,7 @@
 
 Jeu de plateau d'apéro pour 2 à 6 joueurs. Le **Mac** sert d'écran commun (télé), chaque **téléphone** sert de télécommande, sans application à installer ni compte à créer.
 
-> État : **bloc 1** (connexion Mac + téléphones et tirage de l'ordre au dé). Voir [PLAN.md](PLAN.md) pour le découpage et l'avancement.
+> État : **jeu complet** — île 3D, cases et mystères, 30 avatars 3D, neuf mini-jeux avec leurs contenus, réglages avant partie. Voir [PLAN.md](PLAN.md) pour le découpage, l'avancement et les limites connues.
 
 ## Prérequis (Mac)
 
@@ -61,7 +61,6 @@ Un téléphone rafraîchi ou mis en veille retrouve sa place automatiquement. Un
 8. Arriver pile sur une bifurcation : on choisit au tour suivant, après avoir lancé le dé.
 9. Le premier qui atteint le sommet **pile** gagne ; un dé trop fort fait reculer du surplus sur le chemin réellement emprunté.
 
-Les effets des cases (pièges, défis, mini-jeux…) arrivent aux blocs suivants : pour l'instant le Mac annonce seulement la case d'arrivée.
 
 ## Pause, Passer et fiches (bloc 3)
 
@@ -71,7 +70,36 @@ Les effets des cases (pièges, défis, mini-jeux…) arrivent aux blocs suivants
 - **Réglage avant partie** (salon du Mac) : *Gorgées facultatives* avec un plafond de 1 à 10 par personne et par résolution, ou *Points seuls* (aucune fiche). Les points de jeu restent toujours comptés en entier (un gain de 108 reste 108 points, la fiche est plafonnée à 10).
 - **Sauvegarde** : chaque partie est enregistrée dans `.data/rooms/` (un fichier par salle, avec un court journal technique). Si le serveur s'arrête, relancez-le : le Mac et les téléphones se reconnectent seuls et la partie reprend où elle en était (le temps d'arrêt compte comme une pause). Les salles inactives expirent (2 h au salon, 12 h en partie).
 
-Aucune case ni aucun mini-jeu ne distribue encore de fiches (ça arrive avec les blocs suivants). Pour les essayer dès maintenant, lancez le serveur avec `WII_DEMO=1` (par exemple `WII_DEMO=1 npm run internet`) : un bouton **Démo fiches** apparaît sur le Mac pendant la partie. Il envoie 8 puis 5 au premier joueur (la seconde fiche est réduite à 2 par le plafond de 10) et 2 à chacun des autres.
+Pour essayer une case ou un mini-jeu précis sans attendre le dé, lancez le serveur avec `WII_DEMO=1` (par exemple `WII_DEMO=1 npm start`) : le Mac affiche **Démo fiches** et un menu **Démo case…** (piège, défis, hasard, Autoroute, chaque mystère, chaque mini-jeu, en solo ou en équipes).
+
+## Les cases, les mystères et les mini-jeux
+
+- **Cases** : pièges (reculer, chuter d'un étage, retour à la bifurcation), défis solo sur le téléphone (réflexe, calcul, mémoire, question), hasard (dé du destin, deux enveloppes, petite roulette), cartes d'attribution, **Autoroute** (plus ou moins sur 5 cartes).
+- **Mystères** cachés dans des cases ordinaires, qui changent de place après chaque déclenchement : Buzzer, Dés collectifs, Question éclair, Calcul éclair, Trois Coffres. Tout le monde joue.
+- **Case Mini-jeu** : une roulette tire l'un des neuf jeux (ceux joués récemment sortent moins souvent), présentation des règles sur le Mac et les téléphones, puis le jeu dans son propre décor 3D :
+
+| Jeu | En bref | Joueurs |
+|---|---|---|
+| Le 99 | poser des cartes sans dépasser 99 ; dizaine pile = distribuer ; un bot complète à 2 | 2–6 |
+| La Pyramide | choisir une carte cachée, annoncer rouge/noir, cumul transmis ; solo ou équipes | 2–6 |
+| Le Carré | mémoriser 4 cartes, annoncer (ou bluffer) une valeur, « Je te crois » / « Menteur ! » | 2–6 |
+| Tribunal du mauvais goût | phrases à trous, réponses absurdes, un juge humain ; bots jusqu'à 4 participants | 2–6 |
+| J'ai déjà / Je n'ai jamais | choix secret, révélation, roulette Déjà/Jamais | 2–6 |
+| Quiz | 10 questions, 4 couleurs, points de rapidité ; solo ou équipes | 2–6 |
+| PMU | un cheval + deux cartes d'obstacle, course 3D sur le Mac | 2–6 |
+| Roulette | roue européenne, 1 à 3 jetons par lancer, tapis complet | 2–6 |
+| L'Imposteur | mots proches, indices à voix haute, vote secret | 3–6 |
+
+Les règles détaillées sont dans le cahier des charges et en tête de chaque fichier `shared/src/games/*.ts`. Le guide pour ajouter des textes est dans [docs/CONTENU.md](docs/CONTENU.md).
+
+## Réglages avant partie
+
+Bouton **⚙️ Réglages** dans le salon du Mac :
+- jeux activés (la partie refuse de démarrer si aucun n'est jouable avec ce nombre de joueurs), rangées de la Pyramide (3 à 9, aperçu et nombre de cartes), taille du Carré (3 × 3 à 5 × 5, nombre de cartes vérifié), fréquence des mystères (rares, normaux ≈ tous les 2–3 tours de joueur, fréquents), mode équipes au Quiz et à la Pyramide, gorgées facultatives ou points seuls ;
+- propres à ce Mac : volume des bruitages, animations réduites, contraste renforcé ;
+- avancés : cartes du 99 (2 ou 3) et jokers, nombre de questions, d'affirmations, de manches de l'Imposteur, de courses du PMU et de lancers de Roulette, durée de mémorisation du Carré.
+
+Pendant la partie, le Mac ne montre que Pause/Reprendre et Passer ; les réglages reviennent pour une nouvelle partie.
 
 ## Développement
 
@@ -79,10 +107,10 @@ Aucune case ni aucun mini-jeu ne distribue encore de fiches (ça arrive avec les
 npm run dev        # serveur (rechargement auto) + client Vite sur http://localhost:5173
 npm test           # tests de règles et test Socket.IO Mac + 6 téléphones
 npm run typecheck  # vérification TypeScript
-npm run e2e        # 7 navigateurs indépendants (1 Mac + 6 téléphones) + scénario à 2 + partie complète sur l'île
+npm run e2e        # navigateurs indépendants : connexion à 6, partie complète sur l'île, moteur commun, cases, mystères, neuf mini-jeux
 ```
 
-Variables réservées aux tests : `WII_SEED=7` (dés reproductibles) et `WII_SPEED=2.5` (animations du plateau accélérées). Ne pas les utiliser pour jouer. `WII_DEMO=1` affiche le bouton « Démo fiches ». `WII_DATA_DIR` change le dossier des sauvegardes (par défaut `.data/rooms`).
+Variables réservées aux tests : `WII_SEED=7` (dés reproductibles) et `WII_SPEED=2.5` (animations du plateau accélérées). Ne pas les utiliser pour jouer. `WII_DEMO=1` affiche les boutons « Démo fiches » et « Démo case ». `WII_DATA_DIR` change le dossier des sauvegardes (par défaut `.data/rooms`).
 
 `npm run e2e` utilise Chromium de Playwright (`npx playwright install chromium`) ou un Chrome existant via `CHROME_PATH=/chemin/vers/chrome`. Les captures sont écrites dans `docs/captures/`.
 
@@ -92,9 +120,13 @@ Variables réservées aux tests : `WII_SEED=7` (dés reproductibles) et `WII_SPE
 shared/   règles pures, catalogue des 30 avatars, schémas zod et contrats d'échange
           board/ : carte de l'île (graphe de cases), déplacements, risque, machine à états du plateau
           engine/ : points, fiches d'attribution et plafond
+          games/ : moteur des mini-jeux (session, sélection, distributions) et les neuf jeux
+          content/ : banques de textes (quiz, affirmations, paires, Tribunal, cartes)
 server/   Express + Socket.IO : salles, autorité des règles, aléatoire, reconnexion,
           pause / Passer, sauvegarde des parties sur disque (store.ts)
 client/   Vite + React : écran Mac (src/tv, scène 3D React Three Fiber) et téléphone (src/phone, sans 3D)
+          src/common/avatar3d : les 30 personnages 3D ; src/tv/games : décors et écrans Mac des mini-jeux
+          /studio : galerie des avatars et de leurs animations (outil de développement)
 e2e/      parcours Playwright multi-navigateurs
 ```
 

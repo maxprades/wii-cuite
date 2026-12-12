@@ -81,7 +81,7 @@ export default function PhoneApp() {
       {screen === 'room' && room && meP && !editing && (
         room.phase === 'lobby'
           ? <LobbyWait room={room} me={meP.id} onEdit={() => setEditing(true)} onLeft={() => { localStorage.removeItem(tokenKey(room.code)); setMe(null); setScreen('profile'); }} />
-          : room.phase === 'board' && room.board ? <BoardScreen room={room} me={meP.id} />
+          : room.phase === 'board' && room.board ? <BoardScreen room={room} me={meP.id} priv={priv?.view.playerId === meP.id ? priv.view.game : null} offset={priv?.offset ?? 0} />
           : <OrderScreen room={room} me={meP.id} />
       )}
       {screen === 'room' && (!room || !meP) && <div className="center"><div className="spinner" /></div>}

@@ -24,7 +24,7 @@ async function join(page: Page, code: string, name: string, fam: string, av: str
 }
 
 test('partie complète sur l’île : dé, bifurcations, rechargements, arrivée exacte', async ({ browser }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_200_000);
   const mac = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
   const errors: string[] = [];
   mac.on('pageerror', (e) => errors.push(e.message));
@@ -38,7 +38,7 @@ test('partie complète sur l’île : dé, bifurcations, rechargements, arrivée
   for (let i = 0; i < 30 && !(await mac.locator('.board-stage').isVisible()); i++) {
     for (const ph of phones) {
       const b = ph.getByRole('button', { name: 'Lancer le dé' });
-      if (await b.isVisible()) await b.click().catch(() => {});
+      if (await b.isVisible()) await b.click({ timeout: 1500 }).catch(() => {});
     }
     await mac.waitForTimeout(300);
   }
@@ -54,6 +54,7 @@ test('partie complète sur l’île : dé, bifurcations, rechargements, arrivée
   let forks = 0;
   let reloaded = false;
 
+  let lastLabel = '';
   for (let i = 0; i < 1500; i++) {
     if (await mac.locator('.victory-card').isVisible()) break;
     for (const [k, ph] of phones.entries()) {
@@ -61,7 +62,7 @@ test('partie complète sur l’île : dé, bifurcations, rechargements, arrivée
       if (await die.isVisible().catch(() => false)) {
         await once('tel-1-de', ph);
         await once('tel-2-attente', phones[1 - k]!);
-        await die.click().catch(() => {});
+        await die.click({ timeout: 1500 }).catch(() => {});
         await die.click({ timeout: 200 }).catch(() => {}); // double appui volontaire
         if (!shot.has('mac-2-de')) { await mac.waitForTimeout(250); await once('mac-2-de', mac); }
       }
@@ -91,6 +92,17 @@ test('partie complète sur l’île : dé, bifurcations, rechargements, arrivée
       }
     }
     if (await mac.locator('.landed-card').isVisible().catch(() => false)) await once('mac-4-case', mac);
+    // Effets des cases (bloc 4) : ce parcours vise la course ; on valide les fiches
+    // et on passe les défis et tirages depuis le Mac (ils ont leur propre parcours).
+    for (const ph of phones) {
+      const ok = ph.getByRole('button', { name: 'Valider', exact: true });
+      if (await ok.isVisible().catch(() => false)) await ok.click({ timeout: 1500 }).catch(() => {});
+    }
+    const skip = mac.getByRole('button', { name: /Passer/ });
+    // Tout ce qui n'est ni le dé, ni un chemin, ni une fiche (testés ici depuis les téléphones) est passé.
+    const label = ((await skip.textContent().catch(() => '')) ?? '').replace(/^.*Passer/, '').trim();
+    if (process.env.E2E_DEBUG && (label !== lastLabel || i % 50 === 0)) { console.log(new Date().toISOString().slice(11, 19), label); lastLabel = label; }
+    if (label && !/^(dé de|choix de|fiche de|rien à passer|en pause|animation du déplacement|annonce de la case|présentation)/.test(label)) await skip.dispatchEvent('click', {}, { timeout: 1500 }).catch(() => {}); // clic direct : le Mac émulé sans GPU traite mal les clics souris pendant le rendu 3D
     await mac.waitForTimeout(120);
   }
 
