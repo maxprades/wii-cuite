@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -10,7 +10,10 @@ import { BoardScene, type Live } from './BoardScene.tsx';
 import { EffectPanel } from './EffectPanel.tsx';
 import { PATH_COLORS, tilePos } from './Tiles.tsx';
 import { TILE_COLORS } from './boardTextures.ts';
+import { SelectRoulette } from '../games/SelectRoulette.tsx';
 import './board.css';
+
+const GameStage = lazy(() => import('../games/GameStage.tsx'));
 
 const COLORS = ['#e8453c', '#2e7de1', '#2fb456', '#f5b400', '#a55eea', '#ff7f50'];
 
@@ -82,6 +85,9 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
     a.obj = obj; anchors.set(id, a);
   }, [anchors]);
 
+  // Précharge le décor des mini-jeux pour éviter un écran de chargement.
+  useEffect(() => { void import('../games/GameStage.tsx'); }, []);
+
   // Les anneaux des chemins disparaissent après le choix : on oublie leurs ancres.
   useEffect(() => { if (board.step !== 'fork') { anchors.delete('path0'); anchors.delete('path1'); } }, [board.step, anchors]);
 
@@ -90,8 +96,13 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
   const ranking = [...board.order].sort((a, b) => DISTANCE_TO_FINISH[shownTile(a)]! - DISTANCE_TO_FINISH[shownTile(b)]!);
   const landedTile = board.landed ? BOARD.tiles[board.landed.tile]! : null;
 
+  if (board.step === 'minigame' && board.game && board.game.phase !== 'select') {
+    return <Suspense fallback={<div className="stage board-stage" />}><GameStage room={room} /></Suspense>;
+  }
+
   return (
     <div className="stage board-stage">
+      {board.step === 'minigame' && board.game?.phase === 'select' && <SelectRoulette room={room} />}
       <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 40, 60], fov: 42, near: 0.5, far: 400 }} gl={{ antialias: true }}>
         <BoardScene live={live} players={room.players} colors={colors} anchor={anchorFor} />
         <ForkAnchors board={board} anchors={anchors} />

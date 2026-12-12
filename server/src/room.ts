@@ -7,6 +7,7 @@ import {
   placeMysteries, occupiedTiles, MYSTERY_TYPES, MYSTERY_TITLES, MYSTERY_RULES, type MysteryType,
   type Award, type BoardOut, type EffectAct, type BoardState, type Choice, type GameSettings, type Ledger, type Phase, type PrivateView, type PublicRoom,
   type PublicSkip, type Timing, type TurnOrderState,
+  boardGameAct, boardGameSkip, gameSkipLabel, gamePublic, gamePrivate, DEFAULT_GAME_OPTIONS, startGameSlot, makeTeams, GAMES, sanitizeGameOptions, availableGames, MYSTERY_FREQ_SHARE, type GameAct, type GameOptions, type GameId,
 } from '@wii-cuite/shared';
 import type { Rng } from './rng.ts';
 import type { RoomStore } from './store.ts';
@@ -24,6 +25,9 @@ export interface Player {
 }
 
 export class GameError extends Error {}
+
+const BOT_NAMES = ['Robert le Bot', 'Gisèle 3000', 'Bernard-Tron', 'Mamie Puce'];
+export const botName = (id: string) => BOT_NAMES[(Number(id.split(':')[1]) || 0) % BOT_NAMES.length]!;
 
 export interface RoomOptions {
   /** Horloge injectable (tests). */
@@ -162,6 +166,9 @@ export class Room {
     if (this.players.length < MIN_PLAYERS) return { ok: false, reason: `Il faut au moins ${MIN_PLAYERS} joueurs.` };
     const notReady = this.players.filter((p) => !p.ready);
     if (notReady.length) return { ok: false, reason: `En attente de : ${notReady.map((p) => p.name).join(', ')}` };
+    if (!availableGames(this.players.length, this.gameOptions.enabled).length) {
+      return { ok: false, reason: `Aucun mini-jeu activé n’est jouable à ${this.players.length} joueurs : active-en au moins un (l’Imposteur demande 3 joueurs).` };
+    }
     return { ok: true };
   }
 
@@ -179,7 +186,8 @@ export class Room {
   /** Réglages avant partie (Mac uniquement) : mode boissons facultatives ou points seuls, plafond ≤ 10. */
   setSettings(change: GameSettings) {
     if (this.phase !== 'lobby') throw new GameError('Les réglages reviennent pour une nouvelle partie.');
-    this.settings = { drinkMode: change.drinkMode, cap: clampCap(change.cap) };
+    const games = change.games ? { ...(this.settings.games ?? {}), ...sanitizeGameOptions(change.games) } : this.settings.games;
+    this.settings = { drinkMode: change.drinkMode, cap: clampCap(change.cap), ...(games ? { games } : {}) };
     this.touch('settings', `${this.settings.drinkMode}/${this.settings.cap}`);
   }
 
@@ -188,7 +196,15 @@ export class Room {
     return {
       int: (min: number, max: number) => this.rng.int(min, max),
       online: (id: string) => (this.presence ? this.presence(id) : (this.player(id)?.sockets.size ?? 0) > 0),
+      opts: this.gameOptions,
+      name: (id: string) => this.player(id)?.name ?? (id.startsWith('bot:') ? botName(id) : '?'),
+      speed: DEFAULT_TIMING.diceMs / this.timing.diceMs,
     };
+  }
+
+  /** Réglages des mini-jeux (défauts complétés). */
+  get gameOptions(): GameOptions {
+    return { ...DEFAULT_GAME_OPTIONS, ...(this.settings.games ?? {}) };
   }
 
   /* ---------------- Pause ---------------- */
@@ -280,7 +296,7 @@ export class Room {
    * lancer son dé, est posé sur une case du type demandé, qui se résout
    * normalement. Sert à essayer chaque effet sans attendre le hasard du dé.
    */
-  demoLand(actionId: string, kind: 'piege' | 'defi' | 'hasard' | 'attribution' | 'autoroute' | 'mystere', game?: string) {
+  demoLand(actionId: string, kind: 'piege' | 'defi' | 'hasard' | 'attribution' | 'autoroute' | 'mystere' | 'minijeu', game?: string, teams?: boolean) {
     if (!this.demo) throw new GameError('Démonstration désactivée sur ce serveur.');
     if (this.actions.has(actionId)) return;
     const b = this.mustBoard();
@@ -288,7 +304,7 @@ export class Room {
     this.assertRunning();
     const player = activePlayer(b);
     const here = DISTANCE_TO_FINISH[b.pawns[player]!.tile]!;
-    if (kind === 'mystere' && !b.hidden) b.hidden = placeMysteries(this.ctx, occupiedTiles(b));
+    if (kind === 'mystere' && !b.hidden) b.hidden = placeMysteries(this.ctx, occupiedTiles(b), MYSTERY_FREQ_SHARE[this.gameOptions.mysteryFreq]);
     const tiles = BOARD.tiles.filter((t) => (kind === 'mystere' ? b.hidden!.spots.includes(t.id) : t.kind === kind));
     const tile = (tiles.find((t) => DISTANCE_TO_FINISH[t.id]! < here) ?? tiles[0]!).id;
     const tileKind = BOARD.tiles[tile]!.kind;
@@ -302,7 +318,21 @@ export class Room {
     const forced = game ? (games[kind] ?? []).indexOf(game) : -1;
     let first = true;
     const rigged = { int: (min: number, max: number) => { if (first && forced >= 0) { first = false; return forced; } first = false; return this.rng.int(min, max); } };
-    if (startEffect(b, now, this.timing, kind === 'mystere' ? this.ctx : rigged)) b.step = 'effect';
+    if (kind === 'minijeu') {
+      // Mini-jeu imposé : la roulette s'arrête dessus (s'il est jouable à ce nombre de joueurs).
+      if (startGameSlot(b, now, this.ctx)) {
+        b.step = 'minigame';
+        const g = b.game!;
+        if (game && g.pool.includes(game as GameId)) g.id = game as GameId;
+        const def = GAMES[g.id]!;
+        if (teams !== undefined) {
+          const on = teams && !!def.teamable && b.order.length >= 3;
+          g.mode = on ? 'equipes' : 'solo';
+          g.teams = on ? makeTeams(b.order, this.ctx) : null;
+        }
+        g.seenBefore = b.recentGames.includes(g.id);
+      }
+    } else if (startEffect(b, now, this.timing, kind === 'mystere' ? this.ctx : rigged)) b.step = 'effect';
     const m = b.effect?.mystery;
     if (m && game && MYSTERY_TYPES.includes(game as MysteryType)) {
       m.type = game as MysteryType;
@@ -357,6 +387,16 @@ export class Room {
         return {
           target: `${key}:${b.effect.phase}`, label,
           run: (now) => { const out = newBoardOut(); boardEffectSkip(b, now, this.timing, this.ctx, out); this.applyOut(out); },
+        };
+      }
+      case 'minigame': {
+        const label = gameSkipLabel(b);
+        const g = b.game;
+        if (!label || !g) return null;
+        const st = g.state as { phase?: string } | null;
+        return {
+          target: `${key}:${g.phase}:${g.gives.length}:${st?.phase ?? ''}:${g.deadline ?? ''}`, label,
+          run: (now) => { const out = newBoardOut(); boardGameSkip(b, now, this.ctx, out); this.applyOut(out); },
         };
       }
       default: return null;
@@ -450,6 +490,19 @@ export class Room {
     return this.remember(key, true);
   }
 
+  /** Action d'un joueur dans le mini-jeu en cours (réponse, carte, pari, vote, distribution). */
+  boardGame(playerId: string, actionId: string, turn: number, act: GameAct): true {
+    const key = `${playerId}:${actionId}`;
+    if (this.actions.has(key)) return true;
+    const b = this.mustBoard();
+    this.assertRunning();
+    const out = newBoardOut();
+    this.guard(() => boardGameAct(b, playerId, turn, act, this.clock(), this.ctx, out));
+    this.touch('game', `tour ${turn} : ${act.type}`);
+    this.applyOut(out);
+    return this.remember(key, true);
+  }
+
   /** Transforme les attributions d'une case en fiches (et pause générale). */
   private applyOut(out: BoardOut) {
     for (const { resolutionId, list } of out.awards) {
@@ -517,6 +570,8 @@ export class Room {
         ...this.board,
         secret: undefined,
         hidden: undefined,
+        seen: undefined,
+        game: gamePublic(this.board.game),
         pawns: Object.fromEntries(Object.entries(this.board.pawns).map(([id, p]) => [id, { tile: p.tile }])),
       },
       limits: { min: MIN_PLAYERS, max: MAX_PLAYERS },
@@ -546,6 +601,7 @@ export class Room {
   privateView(playerId: string): PrivateView {
     return {
       playerId,
+      game: this.board ? gamePrivate(this.board.game, playerId) : null,
       serverNow: this.clock(),
       sheets: pendingSheets(this.ledger, playerId).map((s) => ({
         id: s.id, amount: s.amount, reason: s.reason, createdAt: s.createdAt,
@@ -588,7 +644,7 @@ export class Room {
     r.version = snap.version;
     r.players = snap.players.map((p) => ({ ...p, sockets: new Set<string>() }));
     r.order = snap.order;
-    r.board = snap.board && { ...snap.board, effect: snap.board.effect ?? null, secret: snap.board.secret ?? null, hidden: snap.board.hidden ?? null };
+    r.board = snap.board && { ...snap.board, effect: snap.board.effect ?? null, secret: snap.board.secret ?? null, hidden: snap.board.hidden ?? null, game: snap.board.game ?? null, recentGames: snap.board.recentGames ?? [], seen: snap.board.seen ?? {} };
     r.orderShownUntil = snap.orderShownUntil;
     r.lastActivity = snap.lastActivity;
     r.actions = new Map(snap.actions);

@@ -15,6 +15,8 @@ export default defineConfig({
   timeout: 120_000,
   use: {
     baseURL: `http://localhost:${port}`,
+    // Aucune action ne peut attendre indéfiniment (un bouton désactivé ferait sinon tourner un test en rond).
+    actionTimeout: 8000,
     launchOptions: {
       executablePath: process.env.CHROME_PATH || undefined,
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],

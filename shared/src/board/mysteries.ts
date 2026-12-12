@@ -37,10 +37,11 @@ export const MYSTERY_SPOTS = Math.max(1, Math.round(NORMAL_TILES.length * MYSTER
 /** Emplacements secrets des mystères et derniers événements joués (jamais publiés). */
 export interface MysteryHidden { spots: number[]; recent: MysteryType[] }
 
-export function placeMysteries(rng: Dice, occupied: number[] = []): MysteryHidden {
+export function placeMysteries(rng: Dice, occupied: number[] = [], share = MYSTERY_SHARE): MysteryHidden {
   const free = NORMAL_TILES.filter((id) => !occupied.includes(id));
   const spots: number[] = [];
-  while (spots.length < MYSTERY_SPOTS && free.length) spots.push(free.splice(rng.int(0, free.length), 1)[0]!);
+  const n = Math.max(1, Math.round(NORMAL_TILES.length * share));
+  while (spots.length < n && free.length) spots.push(free.splice(rng.int(0, free.length), 1)[0]!);
   return { spots, recent: [] };
 }
 

@@ -169,7 +169,7 @@ test('pause, fiches, Passer, reconnexion et reprise après redémarrage', async 
     // On accélère avec Passer tout ce qui n'est pas un dé ou un choix de chemin :
     // animations, annonces, effets des cases (bloc 4) et fiches qu'ils créent.
     await mac.waitForTimeout(400);
-    if (/animation|annonce|défi passé|tirage fait|enveloppe|révélation|lecture|distribution|fiche de/.test((await skipBtn.textContent()) ?? '')) await skipBtn.click({ timeout: 1500 }).catch(() => {});
+    if (/animation|annonce|défi passé|tirage fait|enveloppe|révélation|lecture|distribution|fiche de|Autoroute|mystère|dés lancés/.test((await skipBtn.textContent()) ?? '')) await skipBtn.click({ timeout: 1500 }).catch(() => {});
     await mac.waitForTimeout(400);
 
   }

@@ -5,6 +5,7 @@ import { Lobby } from './Lobby.tsx';
 import { OrderStage } from './OrderStage.tsx';
 import { BoardStage } from './board/BoardStage.tsx';
 import { GameControls, PauseOverlay } from './GameControls.tsx';
+import { useTvSounds } from './useTvSounds.ts';
 import './tv.css';
 
 const HOST_KEY = 'wii-cuite:host';
@@ -21,6 +22,7 @@ export default function TvApp() {
   const [room, setRoom] = useState<PublicRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(true);
+  useTvSounds(room);
 
   useEffect(() => {
     const s = getSocket();

@@ -19,6 +19,8 @@ export interface GameSettings {
   drinkMode: DrinkMode;
   /** Plafond par personne et par résolution. Réductible, jamais au-delà de 10. */
   cap: number;
+  /** Réglages des mini-jeux (défauts si absents). */
+  games?: Partial<import('../games/framework.ts').GameOptions>;
 }
 
 export const MAX_CAP = 10;

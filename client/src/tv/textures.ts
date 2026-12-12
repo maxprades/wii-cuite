@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * Textures procédurales légères (générées au chargement, aucune ressource externe).
  * Elles donnent le grain « console 2006 » : sable moucheté, herbe, pierre, bois.
  */
-function canvasTexture(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, repeat = 1) {
+export function canvasTexture(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, repeat = 1) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
@@ -22,7 +22,7 @@ function seeded(seed: number) {
   return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-function speckle(base: string, dots: string[], count: number, rMax: number, seed: number) {
+export function speckle(base: string, dots: string[], count: number, rMax: number, seed: number) {
   return (g: CanvasRenderingContext2D, s: number) => {
     const r = seeded(seed);
     g.fillStyle = base;

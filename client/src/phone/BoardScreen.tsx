@@ -3,6 +3,7 @@ import { BOARD, DISTANCE_TO_FINISH, TILE_LABELS, ZONE_LABELS, type PublicRoom } 
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
 import { call, newActionId } from '../common/socket.ts';
 import { EffectScreen } from './EffectScreen.tsx';
+import { GameScreen } from './games/GameScreen.tsx';
 
 /**
  * Téléphone pendant le plateau : une seule décision à la fois.
@@ -10,7 +11,7 @@ import { EffectScreen } from './EffectScreen.tsx';
  * - bifurcation : exactement deux gros boutons Chemin 1 / Chemin 2 (les détails sont sur le Mac) ;
  * - sinon : qui joue, avec son avatar, et ma position.
  */
-export function BoardScreen({ room, me }: { room: PublicRoom; me: string }) {
+export function BoardScreen({ room, me, priv, offset }: { room: PublicRoom; me: string; priv?: unknown; offset?: number }) {
   const b = room.board!;
   const byId = new Map(room.players.map((p) => [p.id, p]));
   const activeId = b.order[b.current]!;
@@ -51,6 +52,8 @@ export function BoardScreen({ room, me }: { room: PublicRoom; me: string }) {
       <div><b>{meP.name}</b><small>{ZONE_LABELS[myTile.zone]} · {myLeft === 0 ? 'au sommet' : `encore ${myLeft} cases`}</small></div>
     </div>
   );
+
+  if (b.step === 'minigame' && b.game) return <GameScreen room={room} me={me} priv={priv} offset={offset ?? room.serverNow - Date.now()} status={status} />;
 
   if (b.step === 'victory') {
     const winner = byId.get(b.winner!)!;

@@ -15,8 +15,10 @@ import {
   type BoardOut, type Dice, type Effect, type EffectAct, type EffectSecret,
 } from './effects.ts';
 import type { MysteryHidden } from './mysteries.ts';
+import { gameAct, gameSkip, gameTick, startGameSlot, type GameAct, type GameSlot } from '../games/session.ts';
+import { shiftTimes, type GameId } from '../games/framework.ts';
 
-export type BoardStep = 'intro' | 'roll' | 'move' | 'fork' | 'landed' | 'effect' | 'victory';
+export type BoardStep = 'intro' | 'roll' | 'move' | 'fork' | 'landed' | 'effect' | 'minigame' | 'victory';
 
 export interface Timing {
   /** Affichage de l'ordre de passage avant l'arrivée sur l'île. */
@@ -114,6 +116,12 @@ export interface BoardState {
   secret: EffectSecret | null;
   /** Emplacements secrets des mystères : jamais publiés. */
   hidden: MysteryHidden | null;
+  /** Mini-jeu collectif en cours (case Mini-jeu). Son état interne n'est jamais publié tel quel. */
+  game: GameSlot | null;
+  /** Derniers jeux joués (poids de récence de la roulette). */
+  recentGames: GameId[];
+  /** Contenus déjà vus pendant la soirée, par banque. */
+  seen: Record<string, string[]>;
   winner: string | null;
 }
 
@@ -123,7 +131,7 @@ export function startBoard(order: string[], now: number, t: Timing): BoardState 
   return {
     order: [...order], current: 0, turn: 1, step: 'intro', deadline: now + t.introMs,
     pawns: Object.fromEntries(order.map((id) => [id, startPawn()])),
-    roll: null, remaining: 0, anim: null, fork: null, choice: null, then: null, landed: null, effect: null, secret: null, hidden: null, winner: null,
+    roll: null, remaining: 0, anim: null, fork: null, choice: null, then: null, landed: null, effect: null, secret: null, hidden: null, game: null, recentGames: [], seen: {}, winner: null,
   };
 }
 
@@ -176,7 +184,7 @@ function nextPlayer(s: BoardState) {
   s.step = 'roll';
   s.deadline = null;
   s.roll = null; s.anim = null; s.fork = null; s.choice = null; s.landed = null; s.remaining = 0;
-  s.effect = null; s.secret = null;
+  s.effect = null; s.secret = null; s.game = null;
 }
 
 /** Aléatoire neutre (tests de déplacement sans effets de case). */
@@ -203,11 +211,18 @@ export function boardTick(s: BoardState, now: number, t: Timing, rng: Dice = NO_
       else { s.step = 'landed'; s.deadline = at + t.landedMs; }
     } else if (s.step === 'landed') {
       // Un seul effet de case par tour : celui de la case d'arrivée du dé.
-      if (startEffect(s, at, t, rng)) s.step = 'effect';
+      if (s.landed?.kind === 'minijeu') {
+        if (startGameSlot(s, at, rng)) s.step = 'minigame';
+        else nextPlayer(s);
+      } else if (startEffect(s, at, t, rng)) s.step = 'effect';
       else nextPlayer(s);
     } else if (s.step === 'effect') {
       const before = out.awards.length;
       if (effectTick(s, at, t, rng, out)) nextPlayer(s);
+      if (out.awards.length > before) break;
+    } else if (s.step === 'minigame') {
+      const before = out.awards.length;
+      if (gameTick(s, at, rng, out)) nextPlayer(s);
       if (out.awards.length > before) break;
     } else {
       s.deadline = null;
@@ -250,6 +265,21 @@ export function shiftBoard(s: BoardState, d: number) {
     if (e.mystery?.goAt !== undefined) e.mystery.goAt += d;
   }
   if (s.secret?.goAt !== undefined) s.secret.goAt += d;
+  if (s.game) shiftTimes(s.game, d);
+}
+
+/** Action d'un joueur dans le mini-jeu en cours. */
+export function boardGameAct(s: BoardState, playerId: string, turn: number, act: GameAct, now: number, rng: Dice, out: BoardOut) {
+  if (turn !== s.turn) throw new BoardError('Cette action correspond à un tour terminé.');
+  if (s.step !== 'minigame' || !s.game) throw new BoardError('Aucun mini-jeu en cours.');
+  if (!s.order.includes(playerId)) throw new BoardError('Tu ne participes pas.');
+  try { gameAct(s, playerId, act, now, rng, out); } catch (e) { throw new BoardError((e as Error).message); }
+}
+
+/** Passer dans le mini-jeu en cours. */
+export function boardGameSkip(s: BoardState, now: number, rng: Dice, out: BoardOut): boolean {
+  if (s.step !== 'minigame' || !s.game) return false;
+  return gameSkip(s, now, rng, out);
 }
 
 /**

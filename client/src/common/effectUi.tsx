@@ -101,6 +101,13 @@ const RANK_SIGNS: Record<number, string> = { 11: 'V', 12: 'D', 13: 'R', 14: 'A' 
 /** Carte à jouer (Autoroute et jeux de cartes) ; `hidden` = dos de carte. */
 export function PlayingCardView({ card, hidden, size = 90, tone }: { card?: { rank: number; suit: number }; hidden?: boolean; size?: number; tone?: 'ok' | 'ko' }) {
   if (hidden || !card) return <div className="pcard back" style={{ width: size, height: size * 1.4 }} aria-label="Carte cachée" />;
+  if (card.rank === 0) {
+    return (
+      <div className={`pcard joker ${tone ?? ''}`} style={{ width: size, height: size * 1.4, fontSize: size / 90 + 'em' }} aria-label="Joker">
+        <span className="pc-corner">J<br />★</span><span className="pc-mid">🃏</span><span className="pc-rank">Joker</span>
+      </div>
+    );
+  }
   const red = card.suit === 1 || card.suit === 2;
   const r = RANK_SIGNS[card.rank] ?? String(card.rank);
   return (

@@ -98,3 +98,36 @@
 .lobby-settings .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 0 #cfe6f6; }
 .lobby-settings select { font: inherit; font-weight: 900; border-radius: 999px; border: 2px solid #cfe6f6; padding: .2em .5em; }
 .standings .pts { margin-left: auto; font-weight: 900; font-size: .85em; color: #6a7a90; }
+/* Réglages avant partie (bloc 8) */
+.st-veil { position: fixed; inset: 0; z-index: 30; background: rgba(15, 30, 50, .55); display: grid; place-items: center; padding: 2vh 2vw; }
+.st-panel { width: min(1200px, 96vw); max-height: 94vh; overflow: auto; padding: 1.2em 1.6em; }
+.st-panel header { display: flex; justify-content: space-between; align-items: center; }
+.st-panel h2 { margin: 0; font-size: 1.8em; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1em; margin-top: 1em; }
+.st-sec { background: #f4f9fd; border-radius: 1em; padding: .8em 1em; display: flex; flex-direction: column; gap: .5em; }
+.st-sec h3 { margin: 0; font-size: 1.15em; }
+.st-sec small { color: #5d6d82; font-weight: 700; }
+.st-games { grid-column: 1 / -1; }
+.st-chips { display: flex; flex-wrap: wrap; gap: .5em; }
+.st-chip { border: 3px solid #cfe6f6; background: #fff; border-radius: 999px; padding: .4em .9em; font-weight: 900; color: #8796a8; display: inline-flex; gap: .35em; align-items: center; }
+.st-chip.on { border-color: var(--sky2); color: var(--ink); background: #e8f6ff; }
+.st-chip small { font-weight: 700; }
+.st-warn { color: #c0392b; font-weight: 900; margin: .3em 0 0; }
+.st-pyr { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.st-pyr div { display: flex; gap: 2px; } .st-pyr i, .st-carre i { width: 12px; height: 16px; border-radius: 3px; background: linear-gradient(135deg, #e1a33b, #b0771c); display: block; }
+.st-carre { display: grid; gap: 3px; width: max-content; margin: 0 auto; } .st-carre i { background: linear-gradient(135deg, #a0522d, #6d3a1e); width: 18px; height: 24px; }
+.st-num { display: flex; align-items: center; gap: .6em; font-weight: 800; }
+.st-num span { flex: 1; } .st-num input[type=number] { width: 4.5em; font: inherit; font-weight: 900; border: 2px solid #cfe6f6; border-radius: .6em; padding: .15em .4em; }
+.st-num select { font: inherit; font-weight: 900; border-radius: 999px; border: 2px solid #cfe6f6; padding: .1em .5em; }
+.st-check { display: flex; gap: .5em; align-items: flex-start; font-weight: 800; }
+.st-check input { width: 1.2em; height: 1.2em; margin-top: .1em; }
+.st-sec .seg { display: flex; background: #e1eef8; border-radius: 999px; padding: 3px; align-self: flex-start; }
+.st-sec .seg button { border: 0; background: transparent; border-radius: 999px; padding: .35em .9em; font-weight: 900; color: #5d6d82; }
+.st-sec .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 0 #cfe6f6; }
+.st-adv-toggle { margin-top: 1em; border: 0; background: none; font: inherit; font-weight: 900; color: var(--sky2); font-size: 1.1em; cursor: pointer; }
+/* Préférences du Mac : animations réduites et contraste renforcé */
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+.high-contrast { --ink: #000; }
+.high-contrast .panel { border-width: 4px; border-color: #000; }
+.high-contrast body, .high-contrast .stage { font-size: 1.12em; }
+.high-contrast .muted, .high-contrast small { color: #222 !important; }

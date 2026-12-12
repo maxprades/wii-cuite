@@ -18,6 +18,7 @@ import { BOARD, TIERS } from './map.ts';
 import type { Pawn } from './rules.ts';
 import type { BoardState, Timing } from './game.ts';
 import { AUTOROUTE_LENGTH, AUTOROUTE_RULE, draw, guessOk, newDeck, type AutoroutePublic, type Guess, type PlayingCard } from './autoroute.ts';
+import { MYSTERY_FREQ_SHARE } from '../games/framework.ts';
 import {
   MYSTERY_RULES, MYSTERY_TITLES, emptyMysterySecret, moveMystery, mysteryQuestion, occupiedTiles, pickMystery, placeMysteries,
   type MysteryPublic, type MysteryReveal, type MysterySecret,
@@ -27,7 +28,14 @@ import {
  * Aléatoire injecté par le serveur : entier dans [min, max[.
  * `online` dit si un joueur a un téléphone connecté (un absent n'est jamais perdant d'office).
  */
-export interface Dice { int(minInclusive: number, maxExclusive: number): number; online?(playerId: string): boolean }
+export interface Dice {
+  int(minInclusive: number, maxExclusive: number): number;
+  online?(playerId: string): boolean;
+  /** Mini-jeux : réglages, noms et vitesse des animations (fournis par le serveur). */
+  opts?: import('../games/framework.ts').GameOptions;
+  name?(playerId: string): string;
+  speed?: number;
+}
 
 /** Montant d'un défi solo raté (section 4.4). */
 export const DEFI_FAIL_AMOUNT = 2;
@@ -276,7 +284,7 @@ export function startEffect(s: BoardState, now: number, t: Timing, rng: Dice): b
   const player = s.order[s.current]!;
   const base = { id: `fx:${s.turn}`, player, tile: landed.tile, outcome: null, recipient: null, result: null, playUntil: null };
   s.secret = null;
-  if (!s.hidden) s.hidden = placeMysteries(rng, occupiedTiles(s));
+  if (!s.hidden) s.hidden = placeMysteries(rng, occupiedTiles(s), MYSTERY_FREQ_SHARE[rng.opts?.mysteryFreq ?? 'normal']);
   if (landed.kind === 'normal' && s.hidden.spots.includes(landed.tile)) return startMystery(s, now, t, rng);
   if (landed.kind === 'autoroute') {
     const deck = newDeck(rng);

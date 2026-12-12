@@ -4,8 +4,11 @@ import * as THREE from 'three';
 import { BOARD, TIERS } from '@wii-cuite/shared';
 import { groundTextures, makeWater } from './boardTextures.ts';
 import { makeBark } from '../textures.ts';
+import { onPrefs, prefs } from '../../common/prefs.ts';
 
-export const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/** Animations réduites (préférence système ou réglage du Mac) : liaison vivante, relue à chaque image. */
+export let reduceMotion = prefs.reduceMotion;
+onPrefs(() => { reduceMotion = prefs.reduceMotion; });
 
 /** Rayons visuels des terrasses (le graphe n'en dépend pas). */
 const VISUAL_R = [27, 20.5, 14.6, 9.8, 4.4];

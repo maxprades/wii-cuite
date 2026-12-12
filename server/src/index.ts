@@ -21,7 +21,7 @@ const dataDir = process.env.WII_DATA_DIR || join(here, '../../.data/rooms');
 const demo = process.env.WII_DEMO === '1';
 if (demo) console.warn('🧪 Bouton « Démo fiches » activé (WII_DEMO=1)');
 
-const app = createApp({ port, publicUrl, staticDir: join(here, '../../client/dist'), rng: seed !== undefined ? seededDiceRng(seed) : undefined, speed, dataDir, demo });
+const app = createApp({ port, publicUrl, staticDir: process.env.WII_STATIC_DIR ?? join(here, '../../client/dist'), rng: seed !== undefined ? seededDiceRng(seed) : undefined, speed, dataDir, demo });
 await app.listen();
 console.log(`💾 Parties enregistrées dans ${dataDir} (${app.registry.size} reprise(s))`);
 const stop = async () => { await app.close(); process.exit(0); };
