@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { BOARD, type PublicBoard, type PublicPlayer } from '@wii-cuite/shared';
 import { Island, reduceMotion } from './Island.tsx';
 import { Tiles, tilePos } from './Tiles.tsx';
-import { ProvisionalFigure } from '../Figure.tsx';
+import { Avatar3D, type AvatarAnim } from '../../common/avatar3d/Avatar3D.tsx';
 import { dieQuaternion, makeDieFaces } from '../textures.ts';
 
 export interface Live {
@@ -53,11 +53,30 @@ export function pawnPlace(b: PublicBoard, playerId: string, t: number, out: THRE
   return { facing: null, moving: false };
 }
 
+/** Animation du personnage selon l'état public du plateau. */
+export function pawnAnim(b: PublicBoard, playerId: string, moving: boolean, frozen: boolean): AvatarAnim {
+  if (frozen) return 'still';
+  const active = b.order[b.current] === playerId;
+  if (b.step === 'victory') return b.winner === playerId ? 'joy' : 'defeat';
+  if (moving && active) return b.anim?.style === 'fall' ? 'fall' : 'walk';
+  const e = b.effect;
+  if (b.step === 'effect' && e) {
+    const involved = e.player === playerId || e.mystery?.participants.includes(playerId);
+    if (!involved) return 'idle';
+    if (e.phase === 'trap' || (e.kind === 'mystere' && e.phase === 'intro')) return 'surprise';
+    if (e.kind === 'mystere' && (e.phase === 'result' || e.phase === 'give')) return e.giver === playerId ? 'joy' : 'idle';
+    if (e.result && e.player === playerId) return e.result.success === false ? 'defeat' : e.result.success === true ? 'joy' : 'idle';
+    if (e.kind === 'autoroute' && e.autoroute?.last) return e.autoroute.last.ok ? 'joy' : 'defeat';
+  }
+  return 'idle';
+}
+
 function Pawn({ player, color, live, anchor }: { player: PublicPlayer; color: string; live: MutableRefObject<Live>; anchor: (o: THREE.Object3D | null) => void }) {
   const g = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const v = useMemo(() => new THREE.Vector3(), []);
   const yaw = useRef(0);
+  const anim = useRef<AvatarAnim>('idle');
   useFrame(({ clock, camera }, dt) => {
     const b = live.current.board;
     const t = serverTime(live.current);
@@ -74,11 +93,10 @@ function Pawn({ player, color, live, anchor }: { player: PublicPlayer; color: st
     const time = clock.getElapsedTime();
     const won = b.step === 'victory' && b.winner === player.id;
     const falling = moving && b.anim?.style === 'fall' && b.order[b.current] === player.id;
+    anim.current = reduceMotion ? 'still' : pawnAnim(b, player.id, moving, live.current.frozenAt !== null);
     bod.rotation.x = falling && !reduceMotion ? time * 9 : 0;
-    if (reduceMotion) bod.position.y = 0;
-    else if (won) { bod.position.y = Math.abs(Math.sin(time * 5)) * 0.8; bod.rotation.y += time * 2; }
-    else if (moving) bod.position.y = 0;
-    else bod.position.y = Math.sin(time * 2 + player.id.length) * 0.04;
+    if (won && !reduceMotion) bod.rotation.y += Math.sin(time * 1.5) * 0.6;
+    bod.position.y = 0;
   });
   return (
     <group ref={g}>
@@ -87,7 +105,7 @@ function Pawn({ player, color, live, anchor }: { player: PublicPlayer; color: st
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.5} />
       </mesh>
       <group ref={body} scale={FIG_SCALE}>
-        <ProvisionalFigure avatarId={player.avatarId} />
+        <Avatar3D id={player.avatarId} animRef={anim} seed={player.id.length} />
       </group>
       <object3D ref={anchor} position={[0, 2.25, 0]} />
     </group>

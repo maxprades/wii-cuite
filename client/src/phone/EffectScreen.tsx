@@ -47,7 +47,7 @@ export function EffectScreen({ room, me, status }: { room: PublicRoom; me: strin
         <div className="card who playing">
           <div className="muted">{e.title}</div>
           <div className="who-item">
-            <AvatarThumb id={who.avatarId} size={140} mood={e.result?.success === false ? 'idle' : 'happy'} />
+            <AvatarThumb id={who.avatarId} size={140} mood={e.result?.success === false ? 'sad' : 'happy'} />
             <b className="who-name">{who.name}</b>
             <span className="doing">{watching(e, byId)}</span>
           </div>

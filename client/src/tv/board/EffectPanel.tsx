@@ -140,7 +140,7 @@ function TileEffectPanel({ board, players, offset, frozenAt }: {
   return (
     <div className={`panel effect-card fx-${e.kind}`} style={{ ['--c' as string]: color }}>
       <div className="fx-head">
-        <AvatarThumb id={who.avatarId} size={54} mood={result?.success === false ? 'idle' : 'happy'} />
+        <AvatarThumb id={who.avatarId} size={54} mood={result?.success === false ? 'sad' : 'happy'} />
         <div>
           <span className="fx-kind">{KIND_LABEL[e.kind]}</span>
           <b>{e.title}</b>
