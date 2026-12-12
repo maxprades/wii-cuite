@@ -3,7 +3,8 @@ import {
   applyRoll, finalOrder, pendingRollers, rollersOfRound, startTurnOrder,
   boardChoose, boardRoll, boardTick, startBoard, DEFAULT_TIMING, shiftBoard, boardFastForward, activePlayer,
   DEFAULT_SETTINGS, clampCap, emptyLedger, award, pendingSheets, resolveSheet, LedgerError,
-  type Award, type BoardState, type Choice, type GameSettings, type Ledger, type Phase, type PrivateView, type PublicRoom,
+  boardEffectAct, boardEffectSkip, effectSkipLabel, newBoardOut, startEffect, pawnOn, BOARD, DISTANCE_TO_FINISH, DEFI_GAMES, HASARD_GAMES,
+  type Award, type BoardOut, type EffectAct, type BoardState, type Choice, type GameSettings, type Ledger, type Phase, type PrivateView, type PublicRoom,
   type PublicSkip, type Timing, type TurnOrderState,
 } from '@wii-cuite/shared';
 import type { Rng } from './rng.ts';
@@ -261,6 +262,36 @@ export class Room {
     this.remember(actionId, true);
   }
 
+  /**
+   * Démonstration d'une case (WII_DEMO=1) : le joueur actif, au moment de
+   * lancer son dé, est posé sur une case du type demandé, qui se résout
+   * normalement. Sert à essayer chaque effet sans attendre le hasard du dé.
+   */
+  demoLand(actionId: string, kind: 'piege' | 'defi' | 'hasard' | 'attribution', game?: string) {
+    if (!this.demo) throw new GameError('Démonstration désactivée sur ce serveur.');
+    if (this.actions.has(actionId)) return;
+    const b = this.mustBoard();
+    if (b.step !== 'roll') throw new GameError('La démonstration se lance quand un joueur doit lancer le dé.');
+    this.assertRunning();
+    const player = activePlayer(b);
+    const here = DISTANCE_TO_FINISH[b.pawns[player]!.tile]!;
+    const tiles = BOARD.tiles.filter((t) => t.kind === kind);
+    const tile = (tiles.find((t) => DISTANCE_TO_FINISH[t.id]! < here) ?? tiles[0]!).id;
+    const now = this.clock();
+    // Par le chemin risqué si la case s'y trouve, sinon par le chemin prudent.
+    b.pawns[player] = (() => { try { return pawnOn(tile, 1); } catch { return pawnOn(tile, 0); } })();
+    b.roll = null; b.anim = null; b.fork = null; b.choice = null; b.remaining = 0;
+    b.landed = { tile, kind, bounced: 0 };
+    b.step = 'landed';
+    const games: Record<string, string[]> = { defi: DEFI_GAMES, hasard: HASARD_GAMES };
+    const forced = game ? (games[kind] ?? []).indexOf(game) : -1;
+    let first = true;
+    const rigged = { int: (min: number, max: number) => { if (first && forced >= 0) { first = false; return forced; } first = false; return this.rng.int(min, max); } };
+    if (startEffect(b, now, this.timing, rigged)) b.step = 'effect';
+    this.touch('demo-land', `${kind}${game ? `/${game}` : ''} case ${tile}`);
+    this.remember(actionId, true);
+  }
+
   /* ---------------- Passer ---------------- */
 
   /** L'étape qui bloque maintenant, et ce que Passer ferait. */
@@ -298,6 +329,14 @@ export class Room {
         run: (now) => { boardChoose(b, active, b.turn, 0, now, this.timing); },
       };
       case 'landed': return { target: key, label: 'annonce de la case', run: (now) => { boardFastForward(b, now); } };
+      case 'effect': {
+        const label = effectSkipLabel(b);
+        if (!label || !b.effect) return null;
+        return {
+          target: `${key}:${b.effect.phase}`, label,
+          run: (now) => { const out = newBoardOut(); boardEffectSkip(b, now, this.timing, this.rng, out); this.applyOut(out); },
+        };
+      }
       default: return null;
     }
   }
@@ -376,6 +415,32 @@ export class Room {
     return this.remember(key, choice);
   }
 
+  /** Action du joueur actif sur la case en cours : réponse à un défi, lancer, enveloppe, destinataire. */
+  boardEffect(playerId: string, actionId: string, turn: number, act: EffectAct): true {
+    const key = `${playerId}:${actionId}`;
+    if (this.actions.has(key)) return true;
+    const b = this.mustBoard();
+    this.assertRunning();
+    const out = newBoardOut();
+    this.guard(() => boardEffectAct(b, playerId, turn, act, this.clock(), this.timing, this.rng, out));
+    this.touch('effect', `tour ${turn} : ${act.type}`);
+    this.applyOut(out);
+    return this.remember(key, true);
+  }
+
+  /** Transforme les attributions d'une case en fiches (et pause générale). */
+  private applyOut(out: BoardOut) {
+    for (const { resolutionId, list } of out.awards) {
+      this.award(resolutionId, list.map((d): Award => ({
+        playerId: d.playerId,
+        points: d.points,
+        origin: d.from ? { kind: 'player', playerId: d.from, label: this.player(d.from)?.name ?? '?' } : { kind: 'event', label: d.label },
+        reason: d.reason,
+      })));
+    }
+    out.awards = [];
+  }
+
   /** Prochaine échéance (fin d'animation, fin d'affichage), ou null. Rien n'arrive à échéance pendant une pause. */
   nextDeadline(): number | null {
     if (this.frozen) return null;
@@ -393,8 +458,10 @@ export class Room {
       this.board = startBoard(finalOrder(this.order!)!, this.orderShownUntil, this.timing);
       changed = true;
     }
-    if (this.phase === 'board' && this.board && boardTick(this.board, now, this.timing)) changed = true;
+    const out = newBoardOut();
+    if (this.phase === 'board' && this.board && boardTick(this.board, now, this.timing, this.rng, out)) changed = true;
     if (changed) this.touch('tick', this.board ? `${this.board.turn}:${this.board.step}` : this.phase);
+    this.applyOut(out);
     return changed;
   }
 
@@ -426,6 +493,7 @@ export class Room {
       orderShownUntil: this.orderShownUntil,
       board: this.board && {
         ...this.board,
+        secret: undefined,
         pawns: Object.fromEntries(Object.entries(this.board.pawns).map(([id, p]) => [id, { tile: p.tile }])),
       },
       limits: { min: MIN_PLAYERS, max: MAX_PLAYERS },
@@ -497,7 +565,7 @@ export class Room {
     r.version = snap.version;
     r.players = snap.players.map((p) => ({ ...p, sockets: new Set<string>() }));
     r.order = snap.order;
-    r.board = snap.board;
+    r.board = snap.board && { ...snap.board, effect: snap.board.effect ?? null, secret: snap.board.secret ?? null };
     r.orderShownUntil = snap.orderShownUntil;
     r.lastActivity = snap.lastActivity;
     r.actions = new Map(snap.actions);

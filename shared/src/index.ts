@@ -5,3 +5,6 @@ export * from './board/map.ts';
 export * from './board/rules.ts';
 export * from './board/game.ts';
 export * from './engine/ledger.ts';
+export * from './board/effects.ts';
+export * from './content/questions.ts';
+export * from './content/cards.ts';

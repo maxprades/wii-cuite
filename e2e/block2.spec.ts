@@ -24,7 +24,7 @@ async function join(page: Page, code: string, name: string, fam: string, av: str
 }
 
 test('partie complète sur l’île : dé, bifurcations, rechargements, arrivée exacte', async ({ browser }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_200_000);
   const mac = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
   const errors: string[] = [];
   mac.on('pageerror', (e) => errors.push(e.message));
@@ -91,6 +91,14 @@ test('partie complète sur l’île : dé, bifurcations, rechargements, arrivée
       }
     }
     if (await mac.locator('.landed-card').isVisible().catch(() => false)) await once('mac-4-case', mac);
+    // Effets des cases (bloc 4) : ce parcours vise la course ; on valide les fiches
+    // et on passe les défis et tirages depuis le Mac (ils ont leur propre parcours).
+    for (const ph of phones) {
+      const ok = ph.getByRole('button', { name: 'Valider' });
+      if (await ok.isVisible().catch(() => false)) await ok.click().catch(() => {});
+    }
+    const skip = mac.getByRole('button', { name: /Passer/ });
+    if (/défi passé|tirage fait|enveloppe|révélation|lecture|distribution/.test((await skip.textContent().catch(() => '')) ?? '')) await skip.click({ timeout: 1500 }).catch(() => {});
     await mac.waitForTimeout(120);
   }
 

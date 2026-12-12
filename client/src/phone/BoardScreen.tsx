@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { BOARD, DISTANCE_TO_FINISH, TILE_LABELS, ZONE_LABELS, type PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
 import { call, newActionId } from '../common/socket.ts';
+import { EffectScreen } from './EffectScreen.tsx';
 
 /**
  * Téléphone pendant le plateau : une seule décision à la fois.
@@ -98,6 +99,8 @@ export function BoardScreen({ room, me }: { room: PublicRoom; me: string }) {
       </div>
     );
   }
+
+  if (b.step === 'effect' && b.effect) return <EffectScreen room={room} me={me} status={status} />;
 
   // Mon tour, déplacement en cours : rappel du dé et du chemin validé.
   if (mine && (b.step === 'move' || b.step === 'landed')) {

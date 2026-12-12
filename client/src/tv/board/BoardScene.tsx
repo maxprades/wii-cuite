@@ -30,7 +30,14 @@ export function pawnPlace(b: PublicBoard, playerId: string, t: number, out: THRE
     const A = tilePos(anim.path[i]!), B = tilePos(anim.path[i + 1]!);
     out.copy(A).lerp(B, f);
     const moving = k > 0 && k < steps;
-    if (moving) out.y += Math.sin(f * Math.PI) * 0.9;
+    if (anim.style === 'fall') {
+      // Chute : le pion est projeté en l'air puis retombe à l'étage inférieur.
+      if (moving) out.y += Math.sin(f * Math.PI) * 4.5;
+      return { facing: null, moving };
+    }
+    if (moving) out.y += Math.sin(f * Math.PI) * (anim.style === 'back' ? 0.55 : 0.9);
+    // Recul forcé : le pion garde le regard vers l'avant et recule.
+    if (anim.style === 'back') return { facing: Math.atan2(A.x - B.x, A.z - B.z), moving };
     return { facing: Math.atan2(B.x - A.x, B.z - A.z), moving };
   }
   const tile = b.pawns[playerId]?.tile ?? BOARD.start;
@@ -66,6 +73,8 @@ function Pawn({ player, color, live, anchor }: { player: PublicPlayer; color: st
     bod.rotation.y = yaw.current;
     const time = clock.getElapsedTime();
     const won = b.step === 'victory' && b.winner === player.id;
+    const falling = moving && b.anim?.style === 'fall' && b.order[b.current] === player.id;
+    bod.rotation.x = falling && !reduceMotion ? time * 9 : 0;
     if (reduceMotion) bod.position.y = 0;
     else if (won) { bod.position.y = Math.abs(Math.sin(time * 5)) * 0.8; bod.rotation.y += time * 2; }
     else if (moving) bod.position.y = 0;

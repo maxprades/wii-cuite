@@ -74,6 +74,17 @@ export function advance(pawn: Pawn, moves: number, choice?: Choice): MoveResult 
   return { kind: 'done', path, pawn: { tile: pos, trail }, won: pos === BOARD.finish, bounced };
 }
 
+/** Pion posé sur une case, arrivé par le chemin 1 ou 2 à chaque bifurcation (tests et démonstration). */
+export function pawnOn(tile: number, via: Choice = 1): Pawn {
+  let p = startPawn();
+  for (let guard = 0; p.tile !== tile && guard < 500; guard++) {
+    const r = advance(p, 1, via);
+    p = r.kind === 'fork' ? advance(r.pawn, 1, via).pawn : r.pawn;
+  }
+  if (p.tile !== tile) throw new Error(`Case ${tile} inaccessible par le chemin ${via + 1}`);
+  return p;
+}
+
 // ─── Estimation du risque d'un chemin (section 4.3) ──────────────────────
 //
 // Modèle documenté dans docs/risque.md. En résumé : on calcule la probabilité

@@ -2,27 +2,28 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
-  BOARD, DISTANCE_TO_FINISH, TILE_LABELS, ZONE_LABELS, getAvatar,
+  BOARD, DISTANCE_TO_FINISH, TILE_LABELS, TRAPS, ZONE_LABELS, getAvatar,
   type PublicBoard, type PublicRoom, type TileKind,
 } from '@wii-cuite/shared';
 import { AvatarThumb } from '../../common/AvatarThumb.tsx';
 import { BoardScene, type Live } from './BoardScene.tsx';
+import { EffectPanel } from './EffectPanel.tsx';
 import { PATH_COLORS, tilePos } from './Tiles.tsx';
 import { TILE_COLORS } from './boardTextures.ts';
 import './board.css';
 
 const COLORS = ['#e8453c', '#2e7de1', '#2fb456', '#f5b400', '#a55eea', '#ff7f50'];
 
-/** Ce que chaque case fera quand ses effets arriveront (blocs suivants). */
+/** Annonce de la case d'arrivée, avant son effet. */
 const TILE_HINTS: Record<TileKind, string> = {
   depart: 'Retour au départ… courage !',
   normal: 'Rien à signaler, on souffle un peu.',
-  minijeu: 'Roulette des mini-jeux : arrive au bloc 7.',
-  piege: 'Recul, chute ou retour : effet ajouté au bloc 5.',
-  defi: 'Défi solo express : ajouté au bloc 5.',
-  hasard: 'Dé, choix ou roulette : ajouté au bloc 5.',
-  attribution: 'Attribution personnelle : ajoutée au bloc 5.',
-  autoroute: 'L’Autoroute : ajoutée au bloc 5.',
+  minijeu: 'Roulette des mini-jeux : arrive avec les mini-jeux.',
+  piege: 'Attention, ça va secouer !',
+  defi: 'Un défi express sur ton téléphone. Réussi = rien ; raté = 2.',
+  hasard: 'Dé, enveloppes ou roulette : le hasard décide.',
+  attribution: 'On tire une carte…',
+  autoroute: 'L’Autoroute : arrive dans un prochain bloc.',
   arrivee: 'Le sommet !',
 };
 
@@ -145,7 +146,7 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
         })}
       </aside>
 
-      <div className={`board-bottom ${board.step === 'fork' ? 'side' : ''}`}>
+      <div className={`board-bottom ${board.step === 'fork' || (board.step === 'effect' && board.effect?.kind !== 'piege') ? 'side' : ''}`}>
         {board.step === 'intro' && (
           <div className="panel hint-card">De la plage au sommet : le premier qui l’atteint <b>pile</b> gagne. <span>{byId.get(board.order[0]!)?.name} commence !</span></div>
         )}
@@ -182,9 +183,12 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
         {board.step === 'landed' && landedTile && (
           <div className="panel landed-card" style={{ ['--c' as string]: TILE_COLORS[landedTile.kind] }}>
             {board.landed!.bounced > 0 && <div className="bounce">Trop loin ! Rebond de {board.landed!.bounced} case{board.landed!.bounced > 1 ? 's' : ''}</div>}
-            <div className="kind"><i />{TILE_LABELS[landedTile.kind]}</div>
+            <div className="kind"><i />{landedTile.kind === 'piege' ? `Piège : ${TRAPS.get(landedTile.id)?.title}` : TILE_LABELS[landedTile.kind]}</div>
             <div className="hint">{TILE_HINTS[landedTile.kind]}</div>
           </div>
+        )}
+        {board.step === 'effect' && board.effect && (
+          <EffectPanel board={board} players={room.players} offset={live.current.offset} frozenAt={room.pause.frozenAt} />
         )}
         {board.step === 'victory' && (
           <div className="panel victory-card">

@@ -50,7 +50,32 @@ export const schemas = {
   hostPause: z.object({ actionId: actionIdSchema, paused: z.boolean() }),
   /** `target` = étape visée telle que le Mac la voit : un second appui sur une étape déjà passée est refusé. */
   hostSkip: z.object({ actionId: actionIdSchema, target: z.string().min(1).max(120) }),
-  hostDemo: z.object({ actionId: actionIdSchema }),
+  hostDemo: z.object({
+    actionId: actionIdSchema,
+    /** Démonstration d'une case : le joueur actif est posé dessus (WII_DEMO=1). */
+    land: z.object({
+      kind: z.enum(['piege', 'defi', 'hasard', 'attribution']),
+      game: z.enum(['reflexe', 'calcul', 'memoire', 'question', 'de', 'enveloppes', 'roulette']).optional(),
+    }).optional(),
+  }),
+  boardEffect: z.object({
+    actionId: actionIdSchema,
+    turn: z.number().int().min(1),
+    act: z.discriminatedUnion('type', [
+      z.object({
+        type: z.literal('answer'),
+        answer: z.object({
+          choice: z.number().int().min(0).max(3).optional(),
+          sequence: z.array(z.number().int().min(0).max(3)).max(12).optional(),
+          reactionMs: z.number().min(0).max(60_000).optional(),
+          early: z.boolean().optional(),
+        }),
+      }),
+      z.object({ type: z.literal('go') }),
+      z.object({ type: z.literal('pick'), value: z.union([z.literal(0), z.literal(1)]) }),
+      z.object({ type: z.literal('give'), to: z.string().min(1).max(64) }),
+    ]),
+  }),
   playerSheet: z.object({ sheetId: z.string().min(1).max(64), decision: z.enum(['validated', 'skipped']) }),
 };
 
@@ -105,7 +130,7 @@ export interface PublicOrder {
 }
 
 /** Plateau tel que tout le monde le voit : positions, tour, animation et choix en cours. */
-export type PublicBoard = Omit<BoardState, 'pawns'> & { pawns: Record<string, { tile: number }> };
+export type PublicBoard = Omit<BoardState, 'pawns' | 'secret'> & { pawns: Record<string, { tile: number }>; secret?: undefined };
 
 /** Projection publique : seule information envoyée au Mac et diffusée à la salle. */
 export interface PublicRoom {
@@ -162,4 +187,5 @@ export interface ClientToServer {
   'player:roll': (p: unknown, ack: (r: Ack<{ value: number }>) => void) => void;
   'player:boardRoll': (p: unknown, ack: (r: Ack<{ value: number }>) => void) => void;
   'player:choose': (p: unknown, ack: (r: Ack<{ choice: 0 | 1 }>) => void) => void;
+  'player:effect': (p: unknown, ack: (r: Ack) => void) => void;
 }

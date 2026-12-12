@@ -151,6 +151,7 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 | 1. Connexion Mac + téléphones, action commune | **Validé par Maxime** | 11/12/2026 |
 | 2. L’île 3D et les déplacements | **Validé par Maxime** | 11/12/2026 |
 | 3. Moteur commun : pause, Passer, fiches, reconnexion, sauvegarde | **Validé par Maxime** | 11/12/2026 |
+| 4. Cases du plateau : pièges, défis solo, hasard, attributions | **Fusionné** (Maxime a demandé d'enchaîner les blocs sans validation intermédiaire) | 12/12/2026 |
 
 ### Bloc 1 — ce qui est en place
 - Salle avec code de 4 lettres (sans I ni O), QR code, saisie manuelle du code, 2 à 6 joueurs, 7ᵉ refusé, nouveaux venus refusés après le lancement.
@@ -198,3 +199,17 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 - Aucune case ni aucun mini-jeu ne crée encore de fiche : bouton « Démo fiches » avec `WII_DEMO=1` pour essayer.
 - Les points apparaissent dans le classement du Mac mais ne servent encore à rien (ils serviront aux mini-jeux et aux bilans).
 - En mode Internet, un redémarrage relance un tunnel avec une nouvelle adresse : le Mac retrouve sa partie, les téléphones doivent rouvrir le nouveau lien (leur identité est conservée sur le téléphone).
+
+### Bloc 4 — ce qui est en place
+- Effets des cases dans `shared/src/board/effects.ts` (règles pures, aléatoire injecté par le serveur), nouvelle étape `effect` de la machine à états du plateau.
+- **Pièges** (8 cases, une définition par case) : reculer de 2 ou 3, chute jusqu'à l'étage inférieur, retour à la bifurcation. Le recul se fait sur l'historique réel du pion (l'arrivée exacte reste déterministe). La case d'arrivée d'un piège n'est jamais résolue : un seul effet de case par tour, aucune boucle (critère 9).
+- **Défis solo** joués sur le téléphone, suivis par tout le salon sur le Mac : réflexe (feu rouge puis vert à une heure fixée par le serveur, temps mesuré sur le téléphone, faux départ = raté), calcul mental (4 réponses proches), mémoire (5 couleurs à refaire), question (premier lot de 24 questions). Réussite = rien ; échec ou temps écoulé = 2 ; l'échec ne fait pas reculer. Les réponses attendues ne sont jamais publiées.
+- **Hasard** : dé du destin (1–2 prendre 2, 3–4 rien, 5–6 distribuer 2), deux enveloppes, petite roulette à 6 cases.
+- **Attribution** : 10 cartes humoristiques (prendre ou distribuer).
+- Distribuer = choix du destinataire par son avatar sur le téléphone (direct à 2 joueurs). Les fiches passent par `room.award` (plafond, mode points seuls, pause générale).
+- Passer : défi passé sans attribution, tirage fait pour l'absent, distribution annulée, animations écourtées.
+- `WII_DEMO=1` : menu « Démo case » sur le Mac pour essayer chaque effet sans attendre le dé.
+
+### Limites connues du bloc 4
+- Le réflexe est jugé sur le temps mesuré par le téléphone (juste pour la latence réseau, mais on fait confiance au téléphone).
+- 24 questions seulement pour l'instant (la banque complète arrive avec les contenus).

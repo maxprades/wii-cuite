@@ -162,13 +162,14 @@ test('pause, fiches, Passer, reconnexion et reprise après redémarrage', async 
     }
     for (const ph of [max, lea]) {
       const die = ph.getByRole('button', { name: 'Lancer le dé' });
-      if (await die.isVisible().catch(() => false)) await die.click();
+      if (await die.isVisible().catch(() => false)) await die.click({ timeout: 1500 }).catch(() => {});
       const c1 = ph.getByRole('button', { name: 'Chemin 1' });
-      if (await c1.isVisible().catch(() => false)) await c1.click();
+      if (await c1.isVisible().catch(() => false)) await c1.click({ timeout: 1500 }).catch(() => {});
     }
-    // On accélère les animations avec Passer quand ce n'est pas un choix de joueur.
+    // On accélère avec Passer tout ce qui n'est pas un dé ou un choix de chemin :
+    // animations, annonces, effets des cases (bloc 4) et fiches qu'ils créent.
     await mac.waitForTimeout(400);
-    if (/animation|annonce/.test((await skipBtn.textContent()) ?? '')) await skipBtn.click().catch(() => {});
+    if (/animation|annonce|défi passé|tirage fait|enveloppe|révélation|lecture|distribution|fiche de/.test((await skipBtn.textContent()) ?? '')) await skipBtn.click({ timeout: 1500 }).catch(() => {});
     await mac.waitForTimeout(400);
 
   }

@@ -42,11 +42,30 @@ export function GameControls({ room }: { room: PublicRoom }) {
     const r = await call('host:demo', { actionId: newActionId() });
     if (!r.ok) flash(r.error);
   };
+  const demoLand = async (value: string) => {
+    const [kind, game] = value.split(':');
+    const r = await call('host:demo', { actionId: newActionId(), land: { kind, ...(game ? { game } : {}) } });
+    if (!r.ok) flash(r.error);
+  };
 
   return (
     <div className="game-controls" role="toolbar" aria-label="Commandes de l’hôte">
       {msg && <div className="gc-msg">{msg}</div>}
       {room.demo && room.phase === 'board' && <button className="gc-btn demo" onClick={demo} title="Envoie des fiches de test (WII_DEMO=1)">Démo fiches</button>}
+      {room.demo && room.phase === 'board' && (
+        <select className="gc-btn demo" aria-label="Démo case" value="" disabled={room.board?.step !== 'roll'} onChange={(e) => e.target.value && demoLand(e.target.value)}>
+          <option value="">Démo case…</option>
+          <option value="piege">Piège</option>
+          <option value="defi:reflexe">Défi réflexe</option>
+          <option value="defi:calcul">Défi calcul</option>
+          <option value="defi:memoire">Défi mémoire</option>
+          <option value="defi:question">Défi question</option>
+          <option value="hasard:de">Hasard : dé</option>
+          <option value="hasard:enveloppes">Hasard : enveloppes</option>
+          <option value="hasard:roulette">Hasard : roulette</option>
+          <option value="attribution">Attribution</option>
+        </select>
+      )}
       <button className="gc-btn" disabled={busy} onClick={togglePause} aria-pressed={room.pause.manual}>
         {room.pause.manual ? '▶ Reprendre' : '❚❚ Pause'}
       </button>
