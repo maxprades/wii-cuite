@@ -81,6 +81,8 @@
 
 .pause-veil { position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; background: rgba(15,40,70,.28); pointer-events: none; }
 .pause-veil.manual { background: rgba(15,40,70,.5); backdrop-filter: grayscale(.6); }
+.pause-veil:not(.manual) { place-items: start center; padding-top: 7.5em; background: rgba(15,40,70,.12); }
+.pause-veil:not(.manual) .pause-card { font-size: .85em; }
 .pause-card { padding: 1em 2em 1.2em; display: flex; flex-direction: column; align-items: center; gap: .5em; max-width: 80vw; }
 .pause-title { font-size: 4em; font-weight: 900; color: var(--sky2); letter-spacing: .05em; line-height: 1; }
 .pause-sub { font-size: 1.6em; font-weight: 900; }

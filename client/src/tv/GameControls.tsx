@@ -64,6 +64,12 @@ export function GameControls({ room }: { room: PublicRoom }) {
           <option value="hasard:enveloppes">Hasard : enveloppes</option>
           <option value="hasard:roulette">Hasard : roulette</option>
           <option value="attribution">Attribution</option>
+          <option value="autoroute">Autoroute</option>
+          <option value="mystere:buzzer">Mystère : buzzer</option>
+          <option value="mystere:des">Mystère : dés collectifs</option>
+          <option value="mystere:question">Mystère : question éclair</option>
+          <option value="mystere:calcul">Mystère : calcul éclair</option>
+          <option value="mystere:coffres">Mystère : trois coffres</option>
         </select>
       )}
       <button className="gc-btn" disabled={busy} onClick={togglePause} aria-pressed={room.pause.manual}>

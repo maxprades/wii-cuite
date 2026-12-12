@@ -33,6 +33,7 @@ function landedOn(tile: number, players = ['a', 'b', 'c']): BoardState {
   s.deadline = 1000;
   s.pawns.a = pawnAt(tile);
   s.landed = { tile, kind: BOARD.tiles[tile]!.kind, bounced: 0 };
+  s.hidden = { spots: [], recent: [] }; // pas de mystère caché dans ces tests
   return s;
 }
 

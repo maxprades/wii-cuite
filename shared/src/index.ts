@@ -8,3 +8,5 @@ export * from './engine/ledger.ts';
 export * from './board/effects.ts';
 export * from './content/questions.ts';
 export * from './content/cards.ts';
+export * from './board/autoroute.ts';
+export * from './board/mysteries.ts';

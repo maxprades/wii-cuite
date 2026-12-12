@@ -4,6 +4,7 @@ import {
   boardChoose, boardRoll, boardTick, startBoard, DEFAULT_TIMING, shiftBoard, boardFastForward, activePlayer,
   DEFAULT_SETTINGS, clampCap, emptyLedger, award, pendingSheets, resolveSheet, LedgerError,
   boardEffectAct, boardEffectSkip, effectSkipLabel, newBoardOut, startEffect, pawnOn, BOARD, DISTANCE_TO_FINISH, DEFI_GAMES, HASARD_GAMES,
+  placeMysteries, occupiedTiles, MYSTERY_TYPES, MYSTERY_TITLES, MYSTERY_RULES, type MysteryType,
   type Award, type BoardOut, type EffectAct, type BoardState, type Choice, type GameSettings, type Ledger, type Phase, type PrivateView, type PublicRoom,
   type PublicSkip, type Timing, type TurnOrderState,
 } from '@wii-cuite/shared';
@@ -30,6 +31,8 @@ export interface RoomOptions {
   timing?: Timing;
   /** Autorise le bouton de démonstration des fiches (WII_DEMO=1). */
   demo?: boolean;
+  /** Présence d'un joueur (tests) ; par défaut : au moins un téléphone connecté. */
+  presence?: (playerId: string) => boolean;
 }
 
 const ACTION_MEMORY = 500;
@@ -81,6 +84,7 @@ export class Room {
   readonly clock: () => number;
   readonly timing: Timing;
   readonly demo: boolean;
+  private presence?: (playerId: string) => boolean;
   /** Résultats des actions déjà traitées (idempotence : un double appui renvoie le même résultat). */
   private actions = new Map<string, unknown>();
 
@@ -88,6 +92,7 @@ export class Room {
     this.clock = opts.clock ?? Date.now;
     this.timing = opts.timing ?? DEFAULT_TIMING;
     this.demo = opts.demo ?? false;
+    this.presence = opts.presence;
     this.code = code;
     this.hostToken = hostToken ?? rng.token();
   }
@@ -176,6 +181,14 @@ export class Room {
     if (this.phase !== 'lobby') throw new GameError('Les réglages reviennent pour une nouvelle partie.');
     this.settings = { drinkMode: change.drinkMode, cap: clampCap(change.cap) };
     this.touch('settings', `${this.settings.drinkMode}/${this.settings.cap}`);
+  }
+
+  /** Aléatoire du serveur + présence des téléphones, pour les règles du plateau. */
+  private get ctx() {
+    return {
+      int: (min: number, max: number) => this.rng.int(min, max),
+      online: (id: string) => (this.presence ? this.presence(id) : (this.player(id)?.sockets.size ?? 0) > 0),
+    };
   }
 
   /* ---------------- Pause ---------------- */
@@ -267,7 +280,7 @@ export class Room {
    * lancer son dé, est posé sur une case du type demandé, qui se résout
    * normalement. Sert à essayer chaque effet sans attendre le hasard du dé.
    */
-  demoLand(actionId: string, kind: 'piege' | 'defi' | 'hasard' | 'attribution', game?: string) {
+  demoLand(actionId: string, kind: 'piege' | 'defi' | 'hasard' | 'attribution' | 'autoroute' | 'mystere', game?: string) {
     if (!this.demo) throw new GameError('Démonstration désactivée sur ce serveur.');
     if (this.actions.has(actionId)) return;
     const b = this.mustBoard();
@@ -275,19 +288,28 @@ export class Room {
     this.assertRunning();
     const player = activePlayer(b);
     const here = DISTANCE_TO_FINISH[b.pawns[player]!.tile]!;
-    const tiles = BOARD.tiles.filter((t) => t.kind === kind);
+    if (kind === 'mystere' && !b.hidden) b.hidden = placeMysteries(this.ctx, occupiedTiles(b));
+    const tiles = BOARD.tiles.filter((t) => (kind === 'mystere' ? b.hidden!.spots.includes(t.id) : t.kind === kind));
     const tile = (tiles.find((t) => DISTANCE_TO_FINISH[t.id]! < here) ?? tiles[0]!).id;
+    const tileKind = BOARD.tiles[tile]!.kind;
     const now = this.clock();
     // Par le chemin risqué si la case s'y trouve, sinon par le chemin prudent.
     b.pawns[player] = (() => { try { return pawnOn(tile, 1); } catch { return pawnOn(tile, 0); } })();
     b.roll = null; b.anim = null; b.fork = null; b.choice = null; b.remaining = 0;
-    b.landed = { tile, kind, bounced: 0 };
+    b.landed = { tile, kind: tileKind, bounced: 0 };
     b.step = 'landed';
     const games: Record<string, string[]> = { defi: DEFI_GAMES, hasard: HASARD_GAMES };
     const forced = game ? (games[kind] ?? []).indexOf(game) : -1;
     let first = true;
     const rigged = { int: (min: number, max: number) => { if (first && forced >= 0) { first = false; return forced; } first = false; return this.rng.int(min, max); } };
-    if (startEffect(b, now, this.timing, rigged)) b.step = 'effect';
+    if (startEffect(b, now, this.timing, kind === 'mystere' ? this.ctx : rigged)) b.step = 'effect';
+    const m = b.effect?.mystery;
+    if (m && game && MYSTERY_TYPES.includes(game as MysteryType)) {
+      m.type = game as MysteryType;
+      b.effect!.title = MYSTERY_TITLES[m.type];
+      b.effect!.text = MYSTERY_RULES[m.type];
+      if (m.type === 'coffres') b.secret!.mys!.trapped ??= this.rng.int(0, 3);
+    }
     this.touch('demo-land', `${kind}${game ? `/${game}` : ''} case ${tile}`);
     this.remember(actionId, true);
   }
@@ -334,7 +356,7 @@ export class Room {
         if (!label || !b.effect) return null;
         return {
           target: `${key}:${b.effect.phase}`, label,
-          run: (now) => { const out = newBoardOut(); boardEffectSkip(b, now, this.timing, this.rng, out); this.applyOut(out); },
+          run: (now) => { const out = newBoardOut(); boardEffectSkip(b, now, this.timing, this.ctx, out); this.applyOut(out); },
         };
       }
       default: return null;
@@ -422,7 +444,7 @@ export class Room {
     const b = this.mustBoard();
     this.assertRunning();
     const out = newBoardOut();
-    this.guard(() => boardEffectAct(b, playerId, turn, act, this.clock(), this.timing, this.rng, out));
+    this.guard(() => boardEffectAct(b, playerId, turn, act, this.clock(), this.timing, this.ctx, out));
     this.touch('effect', `tour ${turn} : ${act.type}`);
     this.applyOut(out);
     return this.remember(key, true);
@@ -459,7 +481,7 @@ export class Room {
       changed = true;
     }
     const out = newBoardOut();
-    if (this.phase === 'board' && this.board && boardTick(this.board, now, this.timing, this.rng, out)) changed = true;
+    if (this.phase === 'board' && this.board && boardTick(this.board, now, this.timing, this.ctx, out)) changed = true;
     if (changed) this.touch('tick', this.board ? `${this.board.turn}:${this.board.step}` : this.phase);
     this.applyOut(out);
     return changed;
@@ -494,6 +516,7 @@ export class Room {
       board: this.board && {
         ...this.board,
         secret: undefined,
+        hidden: undefined,
         pawns: Object.fromEntries(Object.entries(this.board.pawns).map(([id, p]) => [id, { tile: p.tile }])),
       },
       limits: { min: MIN_PLAYERS, max: MAX_PLAYERS },
@@ -565,7 +588,7 @@ export class Room {
     r.version = snap.version;
     r.players = snap.players.map((p) => ({ ...p, sockets: new Set<string>() }));
     r.order = snap.order;
-    r.board = snap.board && { ...snap.board, effect: snap.board.effect ?? null, secret: snap.board.secret ?? null };
+    r.board = snap.board && { ...snap.board, effect: snap.board.effect ?? null, secret: snap.board.secret ?? null, hidden: snap.board.hidden ?? null };
     r.orderShownUntil = snap.orderShownUntil;
     r.lastActivity = snap.lastActivity;
     r.actions = new Map(snap.actions);

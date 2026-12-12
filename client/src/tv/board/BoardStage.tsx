@@ -23,7 +23,7 @@ const TILE_HINTS: Record<TileKind, string> = {
   defi: 'Un défi express sur ton téléphone. Réussi = rien ; raté = 2.',
   hasard: 'Dé, enveloppes ou roulette : le hasard décide.',
   attribution: 'On tire une carte…',
-  autoroute: 'L’Autoroute : arrive dans un prochain bloc.',
+  autoroute: 'Cinq cartes, quatre prédictions Plus ou Moins.',
   arrivee: 'Le sommet !',
 };
 
@@ -146,7 +146,7 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
         })}
       </aside>
 
-      <div className={`board-bottom ${board.step === 'fork' || (board.step === 'effect' && board.effect?.kind !== 'piege') ? 'side' : ''}`}>
+      <div className={`board-bottom ${board.step === 'fork' || (board.step === 'effect' && board.effect?.kind !== 'piege' && board.effect?.kind !== 'mystere') ? 'side' : ''}`}>
         {board.step === 'intro' && (
           <div className="panel hint-card">De la plage au sommet : le premier qui l’atteint <b>pile</b> gagne. <span>{byId.get(board.order[0]!)?.name} commence !</span></div>
         )}

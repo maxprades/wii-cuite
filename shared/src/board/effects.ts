@@ -17,9 +17,17 @@ import { SOLO_QUESTIONS } from '../content/questions.ts';
 import { BOARD, TIERS } from './map.ts';
 import type { Pawn } from './rules.ts';
 import type { BoardState, Timing } from './game.ts';
+import { AUTOROUTE_LENGTH, AUTOROUTE_RULE, draw, guessOk, newDeck, type AutoroutePublic, type Guess, type PlayingCard } from './autoroute.ts';
+import {
+  MYSTERY_RULES, MYSTERY_TITLES, emptyMysterySecret, moveMystery, mysteryQuestion, occupiedTiles, pickMystery, placeMysteries,
+  type MysteryPublic, type MysteryReveal, type MysterySecret,
+} from './mysteries.ts';
 
-/** Aléatoire injecté par le serveur : entier dans [min, max[. */
-export interface Dice { int(minInclusive: number, maxExclusive: number): number }
+/**
+ * Aléatoire injecté par le serveur : entier dans [min, max[.
+ * `online` dit si un joueur a un téléphone connecté (un absent n'est jamais perdant d'office).
+ */
+export interface Dice { int(minInclusive: number, maxExclusive: number): number; online?(playerId: string): boolean }
 
 /** Montant d'un défi solo raté (section 4.4). */
 export const DEFI_FAIL_AMOUNT = 2;
@@ -112,6 +120,10 @@ export interface EffectSecret {
   goAt?: number;
   /** Enveloppe qui fait distribuer (l'autre fait recevoir). */
   envelopeGive?: 0 | 1;
+  /** Autoroute : paquet restant. */
+  deck?: PlayingCard[];
+  /** Mystère : réponses, lancers et choix pas encore révélés. */
+  mys?: MysterySecret;
 }
 
 function shuffle<T>(items: T[], rng: Dice): T[] {
@@ -203,8 +215,8 @@ export const ENVELOPES: readonly [Outcome, Outcome] = [give(2), take(2)];
 
 // ─── Effet en cours sur le plateau ─────────────────────────────────────
 
-export type EffectKind = 'piege' | 'defi' | 'hasard' | 'attribution';
-export type EffectPhase = 'trap' | 'ready' | 'memo' | 'play' | 'wait' | 'reveal' | 'show' | 'give' | 'result';
+export type EffectKind = 'piege' | 'defi' | 'hasard' | 'attribution' | 'autoroute' | 'mystere';
+export type EffectPhase = 'trap' | 'intro' | 'ready' | 'memo' | 'play' | 'wait' | 'reveal' | 'show' | 'give' | 'result';
 
 export interface EffectResult {
   /** null = sans enjeu (hasard, carte) ; vrai/faux pour un défi. */
@@ -231,6 +243,10 @@ export interface Effect {
   /** Résultat tiré (hasard après le tirage, carte dès le début). */
   outcome?: Outcome | null;
   recipient?: string | null;
+  /** Qui distribue (mystère : le gagnant ; sinon le joueur actif). */
+  giver?: string | null;
+  autoroute?: AutoroutePublic;
+  mystery?: MysteryPublic;
   /** Fin de la phase de jeu (heure serveur), pour afficher le temps restant. */
   playUntil?: number | null;
   result?: EffectResult | null;
@@ -240,7 +256,11 @@ export type EffectAct =
   | { type: 'answer'; answer: DefiAnswer }
   | { type: 'go' }
   | { type: 'pick'; value: 0 | 1 }
-  | { type: 'give'; to: string };
+  | { type: 'give'; to: string }
+  | { type: 'guess'; value: Guess }
+  | { type: 'buzz'; reactionMs?: number; early?: boolean }
+  | { type: 'roll' }
+  | { type: 'chest'; value: 0 | 1 | 2 };
 
 /** Attribution produite par une case ; le serveur la transforme en fiche. */
 export interface AwardDraft { playerId: string; points: number; from: string | null; label: string; reason: string }
@@ -256,6 +276,18 @@ export function startEffect(s: BoardState, now: number, t: Timing, rng: Dice): b
   const player = s.order[s.current]!;
   const base = { id: `fx:${s.turn}`, player, tile: landed.tile, outcome: null, recipient: null, result: null, playUntil: null };
   s.secret = null;
+  if (!s.hidden) s.hidden = placeMysteries(rng, occupiedTiles(s));
+  if (landed.kind === 'normal' && s.hidden.spots.includes(landed.tile)) return startMystery(s, now, t, rng);
+  if (landed.kind === 'autoroute') {
+    const deck = newDeck(rng);
+    s.secret = { deck };
+    s.effect = {
+      ...base, kind: 'autoroute', phase: 'play', title: 'L’Autoroute', text: `Réussis 4 prédictions Plus ou Moins d’affilée. ${AUTOROUTE_RULE}`,
+      autoroute: { cards: [draw(deck, rng)], attempt: 1, last: null, total: 0 },
+    };
+    s.deadline = null;
+    return true;
+  }
   if (landed.kind === 'piege') {
     const trap = TRAPS.get(landed.tile)!;
     const r = trapTarget(s.pawns[player]!, trap);
@@ -312,7 +344,8 @@ function settle(s: BoardState, now: number, t: Timing, out: BoardOut) {
     out.awards.push({ resolutionId: e.id, list: [{ playerId: e.player, points: o.amount, from: null, label: e.title, reason: e.title }] });
     return finish(s, { success: null, skipped: false, summary: o.label }, now, t);
   }
-  const others = s.order.filter((id) => id !== e.player);
+  const giver = e.giver ?? e.player;
+  const others = s.order.filter((id) => id !== giver);
   if (others.length === 1) return giveTo(s, others[0]!, now, t, out);
   e.phase = 'give';
   s.deadline = null;
@@ -321,7 +354,7 @@ function settle(s: BoardState, now: number, t: Timing, out: BoardOut) {
 function giveTo(s: BoardState, to: string, now: number, t: Timing, out: BoardOut) {
   const e = s.effect!;
   e.recipient = to;
-  out.awards.push({ resolutionId: e.id, list: [{ playerId: to, points: e.outcome!.amount, from: e.player, label: e.title, reason: `${e.title} : distribution` }] });
+  out.awards.push({ resolutionId: e.id, list: [{ playerId: to, points: e.outcome!.amount, from: e.giver ?? e.player, label: e.title, reason: `${e.title} : distribution` }] });
   finish(s, { success: null, skipped: false, summary: `${e.outcome!.amount} pour le joueur choisi` }, now, t);
 }
 
@@ -340,6 +373,8 @@ function resolveDefi(s: BoardState, v: DefiVerdict, now: number, t: Timing, out:
 export function effectTick(s: BoardState, now: number, t: Timing, rng: Dice, out: BoardOut): boolean {
   const e = s.effect;
   if (!e || e.phase === 'trap' || e.phase === 'result') return true;
+  if (e.kind === 'autoroute') { autorouteNext(s, now, t, rng); return false; }
+  if (e.kind === 'mystere') { mysteryTick(s, now, t, rng, out); return false; }
   if (e.phase === 'ready' && e.defi) {
     if (e.defi.game === 'memoire') {
       e.phase = 'memo';
@@ -384,17 +419,26 @@ function startPlay(s: BoardState, now: number, t: Timing, rng: Dice) {
 }
 
 /** Action du joueur actif sur l'effet en cours (réponse, lancer, enveloppe, destinataire). */
-export function effectAct(s: BoardState, act: EffectAct, now: number, t: Timing, rng: Dice, out: BoardOut) {
+export function effectAct(s: BoardState, act: EffectAct, now: number, t: Timing, rng: Dice, out: BoardOut, playerId?: string) {
   const e = s.effect;
   if (!e) throw new EffectError('Aucune case à résoudre.');
+  const who = playerId ?? e.player;
+  if (act.type === 'give') {
+    if (e.phase !== 'give') throw new EffectError('Aucune distribution en attente.');
+    const giver = e.giver ?? e.player;
+    if (who !== giver) throw new EffectError('C’est à l’autre joueur de choisir.');
+    if (act.to === giver || !s.order.includes(act.to)) throw new EffectError('Choisis un autre joueur.');
+    return giveTo(s, act.to, now, t, out);
+  }
+  if (e.kind === 'mystere') return mysteryAct(s, who, act, now, t, rng, out);
+  if (who !== e.player) throw new EffectError('Ce n’est pas ton tour.');
+  if (act.type === 'guess') {
+    if (e.kind !== 'autoroute' || e.phase !== 'play') throw new EffectError('L’Autoroute n’attend pas de choix.');
+    return autorouteGuess(s, act.value, now, t, rng, out);
+  }
   if (act.type === 'answer') {
     if (e.kind !== 'defi' || e.phase !== 'play') throw new EffectError('Le défi n’attend pas de réponse.');
     return resolveDefi(s, judgeDefi(e.defi!, s.secret ?? {}, act.answer, now), now, t, out);
-  }
-  if (act.type === 'give') {
-    if (e.phase !== 'give') throw new EffectError('Aucune distribution en attente.');
-    if (act.to === e.player || !s.order.includes(act.to)) throw new EffectError('Choisis un autre joueur.');
-    return giveTo(s, act.to, now, t, out);
   }
   if (e.kind !== 'hasard' || e.phase !== 'wait') throw new EffectError('Le hasard n’attend rien de toi.');
   const h = e.hasard!;
@@ -426,8 +470,16 @@ export function effectAct(s: BoardState, act: EffectAct, now: number, t: Timing,
 export function effectSkipLabel(s: BoardState): string | null {
   const e = s.effect;
   if (!e) return null;
+  if (e.kind === 'autoroute') return e.phase === 'play' ? 'fin de l’Autoroute (sans pénalité de plus)' : e.phase === 'result' ? 'annonce du résultat' : 'révélation de la carte';
+  if (e.kind === 'mystere') {
+    const m = e.mystery!;
+    if (e.phase === 'intro') return 'présentation du mystère';
+    if (e.phase === 'play') return m.type === 'des' ? 'dés lancés pour les absents' : 'clôture du mystère (sans pénalité pour les absents)';
+    if (e.phase === 'reveal') return 'révélation des dés';
+  }
   switch (e.phase) {
     case 'trap': return 'animation du piège';
+    case 'intro': return 'présentation';
     case 'ready': case 'memo': case 'play': return 'défi passé (aucune attribution)';
     case 'wait': return e.hasard?.game === 'enveloppes' ? 'enveloppe de gauche choisie pour lui' : 'tirage fait pour lui';
     case 'reveal': return 'révélation du hasard';
@@ -440,6 +492,10 @@ export function effectSkipLabel(s: BoardState): string | null {
 /** Passer sur l'effet en cours : jamais de punition, le jeu reste cohérent. */
 export function effectSkip(s: BoardState, now: number, t: Timing, rng: Dice, out: BoardOut) {
   const e = s.effect!;
+  if (e.kind === 'autoroute' && e.phase === 'play') {
+    return finish(s, { success: null, skipped: true, summary: 'Autoroute terminée, sans pénalité supplémentaire.' }, now, t);
+  }
+  if (e.kind === 'mystere' && e.phase === 'play') return mysteryClose(s, now, t, rng, out, true);
   switch (e.phase) {
     case 'trap': {
       const a = s.anim;
@@ -460,4 +516,225 @@ export function effectSkip(s: BoardState, now: number, t: Timing, rng: Dice, out
     default:
       s.deadline = now;
   }
+}
+
+// ─── Autoroute ─────────────────────────────────────────────────────────
+
+function autorouteGuess(s: BoardState, g: Guess, now: number, t: Timing, rng: Dice, out: BoardOut) {
+  const e = s.effect!;
+  const a = e.autoroute!;
+  const ref = a.cards[a.cards.length - 1]!;
+  const card = draw(s.secret!.deck ??= newDeck(rng), rng);
+  const ok = guessOk(ref, card, g);
+  const position = a.cards.length + 1;
+  a.cards.push(card);
+  a.last = { guess: g, ok, card, position, penalty: ok ? 0 : position };
+  if (!ok) {
+    a.total += position;
+    out.awards.push({ resolutionId: e.id, list: [{ playerId: e.player, points: position, from: null, label: e.title, reason: `Autoroute : erreur à la carte ${position}` }] });
+  }
+  e.phase = 'reveal';
+  s.deadline = now + t.revealMs;
+}
+
+/** Après la révélation : carte suivante, autoroute réussie, ou nouvelle autoroute après une erreur. */
+function autorouteNext(s: BoardState, now: number, t: Timing, rng: Dice) {
+  const e = s.effect!;
+  const a = e.autoroute!;
+  if (e.phase !== 'reveal' || !a.last) { s.deadline = null; return; }
+  if (a.last.ok && a.cards.length >= AUTOROUTE_LENGTH) {
+    const summary = a.attempt === 1 ? 'Autoroute réussie du premier coup !' : `Autoroute réussie après ${a.attempt} essais (${a.total} au total).`;
+    return finish(s, { success: true, skipped: false, summary }, now, t);
+  }
+  if (!a.last.ok) {
+    a.cards = [draw(s.secret!.deck ??= newDeck(rng), rng)];
+    a.attempt++;
+  }
+  e.phase = 'play';
+  s.deadline = null;
+}
+
+// ─── Mystères ──────────────────────────────────────────────────────────
+
+function startMystery(s: BoardState, now: number, t: Timing, rng: Dice): boolean {
+  const landed = s.landed!;
+  const h = s.hidden!;
+  const type = pickMystery(h, rng);
+  moveMystery(h, landed.tile, occupiedTiles(s), rng);
+  const mys = emptyMysterySecret();
+  s.secret = { mys };
+  if (type === 'coffres') mys.trapped = rng.int(0, 3);
+  s.effect = {
+    id: `fx:${s.turn}`, kind: 'mystere', player: s.order[s.current]!, tile: landed.tile, phase: 'intro',
+    title: MYSTERY_TITLES[type], text: MYSTERY_RULES[type], outcome: null, recipient: null, giver: null, result: null, playUntil: null,
+    mystery: { type, participants: [...s.order], done: [] },
+  };
+  s.deadline = now + t.mysteryIntroMs;
+  return true;
+}
+
+function mysteryTick(s: BoardState, now: number, t: Timing, rng: Dice, out: BoardOut) {
+  const e = s.effect!;
+  const m = e.mystery!;
+  const mys = s.secret!.mys!;
+  if (e.phase === 'intro') {
+    e.phase = 'play';
+    m.done = [];
+    if (m.type === 'buzzer') {
+      m.goAt = now + rng.int(t.reflexMinWaitMs, t.reflexMaxWaitMs + 1);
+      e.playUntil = m.goAt + t.buzzerWindowMs;
+    } else if (m.type === 'des') {
+      m.rounds = [];
+      m.round = { purpose: 'all', players: [...m.participants] };
+      e.playUntil = now + t.diceWaitMs;
+    } else if (m.type === 'question' || m.type === 'calcul') {
+      const q = m.type === 'calcul' ? makeCalc(rng) : mysteryQuestion(rng);
+      m.question = { text: q.text, choices: q.choices };
+      mys.correct = q.correct;
+      e.playUntil = now + (m.type === 'calcul' ? t.calcMs : t.questionMs);
+    } else {
+      e.playUntil = now + t.chestMs;
+    }
+    s.deadline = e.playUntil;
+    return;
+  }
+  if (e.phase === 'play') return mysteryClose(s, now, t, rng, out, false);
+  if (e.phase === 'reveal' && m.type === 'des') return diceNext(s, now, t, out);
+  s.deadline = null;
+}
+
+const isOnline = (rng: Dice, id: string) => rng.online?.(id) ?? true;
+
+function mysteryAct(s: BoardState, who: string, act: EffectAct, now: number, t: Timing, rng: Dice, out: BoardOut) {
+  const e = s.effect!;
+  const m = e.mystery!;
+  const mys = s.secret!.mys!;
+  if (e.phase !== 'play') throw new EffectError('Le mystère n’attend rien pour l’instant.');
+  if (!m.participants.includes(who)) throw new EffectError('Tu ne participes pas à ce mystère.');
+  const players = m.type === 'des' ? m.round!.players : m.participants;
+  if (!players.includes(who)) throw new EffectError('Pas de relance pour toi : attends les autres.');
+  if (m.done.includes(who)) return;
+  if (m.type === 'buzzer') {
+    if (act.type !== 'buzz') throw new EffectError('Appuie sur le buzzer.');
+    // Les pressions avant le vrai départ sont ignorées (pas de pénalité de feinte).
+    const early = act.early === true || now < (m.goAt ?? 0) - REFLEX_CLOCK_TOLERANCE_MS || (act.reactionMs ?? 0) < REFLEX_MIN_MS;
+    if (early) return;
+    mys.pressed[who] = Math.round(act.reactionMs ?? 9999);
+  } else if (m.type === 'des') {
+    if (act.type !== 'roll') throw new EffectError('Lance tes dés.');
+    mys.rolls[who] = [rng.int(1, 7), rng.int(1, 7)];
+  } else if (m.type === 'question' || m.type === 'calcul') {
+    if (act.type !== 'answer' || act.answer.choice === undefined) throw new EffectError('Choisis une réponse.');
+    mys.answers[who] = { choice: act.answer.choice, ms: Math.max(0, Math.round(act.answer.reactionMs ?? 99_999)) };
+  } else {
+    if (act.type !== 'chest') throw new EffectError('Choisis un coffre.');
+    mys.picks[who] = act.value;
+  }
+  m.done.push(who);
+  const waiting = players.filter((id) => !m.done.includes(id) && isOnline(rng, id));
+  if (waiting.length === 0) mysteryClose(s, now, t, rng, out, false);
+}
+
+/** Fin de la phase de jeu : tout le monde a agi, le temps est écoulé, ou Passer (forced). */
+function mysteryClose(s: BoardState, now: number, t: Timing, rng: Dice, out: BoardOut, forced: boolean) {
+  const e = s.effect!;
+  const m = e.mystery!;
+  const mys = s.secret!.mys!;
+  const name = e.id;
+  const take = (ids: string[], n: number, reason: string) => {
+    if (ids.length) out.awards.push({ resolutionId: name, list: ids.map((id) => ({ playerId: id, points: n, from: null, label: e.title, reason })) });
+  };
+  const lines: MysteryReveal['lines'] = [];
+  if (m.type === 'des') {
+    // Les absents (ou Passer) : le serveur lance pour eux, c'est du pur hasard.
+    for (const id of m.round!.players) if (!mys.rolls[id]) mys.rolls[id] = [rng.int(1, 7), rng.int(1, 7)];
+    m.rounds!.push({ ...m.round!, rolls: Object.fromEntries(m.round!.players.map((id) => [id, mys.rolls[id]!])) });
+    e.phase = 'reveal';
+    e.playUntil = null;
+    s.deadline = now + t.diceMs + t.revealMs;
+    return;
+  }
+  if (m.type === 'buzzer') {
+    const ranked = Object.entries(mys.pressed).sort((a, b) => a[1] - b[1]);
+    const missing = m.participants.filter((id) => mys.pressed[id] === undefined);
+    // Sans appui alors que le téléphone est connecté : dernier (sauf Passer). Hors ligne : jamais perdant d'office.
+    const slow = forced ? [] : missing.filter((id) => isOnline(rng, id));
+    const losers = slow.length ? slow : ranked.length >= 2 ? [ranked[ranked.length - 1]![0]] : [];
+    ranked.forEach(([id, ms], i) => lines.push({ playerId: id, text: `${i + 1}. ${ms} ms`, tone: losers.includes(id) ? 'bad' : i === 0 ? 'good' : 'neutral' }));
+    for (const id of missing) lines.push({ playerId: id, text: slow.includes(id) ? 'pas appuyé' : 'absent', tone: slow.includes(id) ? 'bad' : 'neutral' });
+    take(losers, 2, 'Buzzer : le plus lent');
+    m.reveal = { lines, star: ranked[0]?.[0], note: losers.length ? undefined : 'Pas assez de réactions pour désigner un dernier.' };
+    return finish(s, { success: null, skipped: forced, summary: losers.length ? 'Le plus lent reçoit 2.' : 'Résultat neutre.' }, now, t);
+  }
+  if (m.type === 'question' || m.type === 'calcul') {
+    const right = Object.entries(mys.answers).filter(([, a]) => a.choice === mys.correct).sort((a, b) => a[1].ms - b[1].ms);
+    const wrong = Object.entries(mys.answers).filter(([, a]) => a.choice !== mys.correct).map(([id]) => id);
+    for (const id of m.participants) {
+      const a = mys.answers[id];
+      if (!a) lines.push({ playerId: id, text: 'pas de réponse', tone: 'neutral' });
+      else if (a.choice === mys.correct) lines.push({ playerId: id, text: `juste · ${(a.ms / 1000).toFixed(1)} s`, tone: 'good' });
+      else lines.push({ playerId: id, text: 'faux : 1', tone: 'bad' });
+    }
+    take(wrong, 1, `${e.title} : mauvaise réponse`);
+    const winner = right[0]?.[0];
+    m.reveal = { lines, star: winner, correct: mys.correct, answers: Object.fromEntries(Object.entries(mys.answers).map(([id, a]) => [id, a.choice])), note: winner ? undefined : 'Personne n’a trouvé.' };
+    if (winner) {
+      e.giver = winner;
+      e.outcome = { mode: 'give', amount: 2, label: 'Distribue 2' };
+      return settle(s, now, t, out);
+    }
+    return finish(s, { success: null, skipped: forced, summary: 'Personne n’a trouvé.' }, now, t);
+  }
+  // Trois coffres : un seul piégé, commun à tous.
+  const trapped = mys.trapped ?? 0;
+  const losers = Object.entries(mys.picks).filter(([, c]) => c === trapped).map(([id]) => id);
+  for (const id of m.participants) {
+    const c = mys.picks[id];
+    lines.push({ playerId: id, text: c === undefined ? 'aucun coffre' : `coffre ${c + 1}${c === trapped ? ' : piégé !' : ''}`, tone: c === undefined ? 'neutral' : c === trapped ? 'bad' : 'good' });
+  }
+  take(losers, 2, 'Trois Coffres : coffre piégé');
+  m.reveal = { lines, trapped, picks: { ...mys.picks } };
+  finish(s, { success: null, skipped: forced, summary: losers.length ? 'Le coffre piégé donne 2.' : 'Personne n’a ouvert le coffre piégé !' }, now, t);
+}
+
+const total = (r: [number, number]) => r[0] + r[1];
+
+/** Dés collectifs : après une manche révélée, relance des égalités ou règlement. */
+function diceNext(s: BoardState, now: number, t: Timing, out: BoardOut) {
+  const e = s.effect!;
+  const m = e.mystery!;
+  const mys = s.secret!.mys!;
+  const r = m.rounds![m.rounds!.length - 1]!;
+  const sums = r.players.map((id) => [id, total(r.rolls[id]!)] as const);
+  const min = Math.min(...sums.map(([, v]) => v)), max = Math.max(...sums.map(([, v]) => v));
+  const lows = sums.filter(([, v]) => v === min).map(([id]) => id);
+  const highs = sums.filter(([, v]) => v === max).map(([id]) => id);
+  const queue = m.queue ?? [];
+  const again = (purpose: 'all' | 'low' | 'high', players: string[]) => {
+    m.round = { purpose, players };
+    m.done = [];
+    mys.rolls = {};
+    e.phase = 'play';
+    e.playUntil = now + t.diceWaitMs;
+    s.deadline = e.playUntil;
+  };
+  if (min === max && r.players.length > 1) return again(r.purpose, r.players);
+  if (r.purpose === 'all' || r.purpose === 'low') { if (lows.length === 1) m.low = lows[0]; else queue.unshift({ purpose: 'low', players: lows }); }
+  if (r.purpose === 'all' || r.purpose === 'high') { if (highs.length === 1) m.high = highs[0]; else queue.push({ purpose: 'high', players: highs }); }
+  // Une relance pour le plus bas ne doit pas annuler une relance déjà prévue pour le plus haut.
+  const next = queue.shift();
+  m.queue = queue;
+  if (next) return again(next.purpose, next.players);
+  const lines: MysteryReveal['lines'] = m.participants.map((id) => {
+    const last = [...m.rounds!].reverse().find((x) => x.rolls[id]);
+    const v = last ? total(last.rolls[id]!) : 0;
+    return { playerId: id, text: `${v}`, tone: id === m.low ? 'bad' : id === m.high ? 'good' : 'neutral' };
+  });
+  m.reveal = { lines, star: m.high };
+  // Le plus bas reçoit 2 ; le plus haut distribue 2.
+  if (m.low) out.awards.push({ resolutionId: e.id, list: [{ playerId: m.low, points: 2, from: null, label: e.title, reason: 'Dés collectifs : plus petit total' }] });
+  e.giver = m.high ?? null;
+  e.outcome = { mode: 'give', amount: 2, label: 'Distribue 2' };
+  if (m.high) return settle(s, now, t, out);
+  finish(s, { success: null, skipped: false, summary: 'Fin des dés.' }, now, t);
 }

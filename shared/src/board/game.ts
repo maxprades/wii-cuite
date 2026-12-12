@@ -14,6 +14,7 @@ import {
   effectAct, effectSkip, effectTick, startEffect, newBoardOut,
   type BoardOut, type Dice, type Effect, type EffectAct, type EffectSecret,
 } from './effects.ts';
+import type { MysteryHidden } from './mysteries.ts';
 
 export type BoardStep = 'intro' | 'roll' | 'move' | 'fork' | 'landed' | 'effect' | 'victory';
 
@@ -54,16 +55,25 @@ export interface Timing {
   cardMs: number;
   /** Affichage du résultat d'une case. */
   resultMs: number;
+  // ── Mystères (bloc 5) ──
+  mysteryIntroMs: number;
+  /** Buzzer : temps pour appuyer après le signal. */
+  buzzerWindowMs: number;
+  /** Dés collectifs : attente des lancers avant de lancer pour les absents. */
+  diceWaitMs: number;
+  /** Trois coffres : temps pour choisir. */
+  chestMs: number;
 }
 
 export const DEFAULT_TIMING: Timing = {
   orderShowMs: 6000, introMs: 5000, diceMs: 1700, stepMs: 430, resumeMs: 900, landedMs: 2800,
   fallMs: 1300, trapAfterMs: 2600, readyMs: 2600, memoMs: 4500, calcMs: 10000, questionMs: 12000, memoryMs: 12000,
   reflexMinWaitMs: 1500, reflexMaxWaitMs: 4500, reflexWindowMs: 2500, revealMs: 2200, spinMs: 3600, cardMs: 4200, resultMs: 3400,
+  mysteryIntroMs: 4500, buzzerWindowMs: 5000, diceWaitMs: 15000, chestMs: 15000,
 };
 
 /** Temps de lecture, de mémorisation et de réponse : jamais accélérés (même en test). */
-const UNSCALED = new Set(['introMs', 'orderShowMs', 'memoMs', 'calcMs', 'questionMs', 'memoryMs', 'reflexMinWaitMs', 'reflexMaxWaitMs', 'reflexWindowMs']);
+const UNSCALED = new Set(['introMs', 'orderShowMs', 'memoMs', 'calcMs', 'questionMs', 'memoryMs', 'reflexMinWaitMs', 'reflexMaxWaitMs', 'reflexWindowMs', 'buzzerWindowMs', 'diceWaitMs', 'chestMs']);
 
 export function scaledTiming(speed: number): Timing {
   const s = speed > 0 ? speed : 1;
@@ -102,6 +112,8 @@ export interface BoardState {
   effect: Effect | null;
   /** Réponses attendues de l'effet en cours : jamais publiées. */
   secret: EffectSecret | null;
+  /** Emplacements secrets des mystères : jamais publiés. */
+  hidden: MysteryHidden | null;
   winner: string | null;
 }
 
@@ -111,7 +123,7 @@ export function startBoard(order: string[], now: number, t: Timing): BoardState 
   return {
     order: [...order], current: 0, turn: 1, step: 'intro', deadline: now + t.introMs,
     pawns: Object.fromEntries(order.map((id) => [id, startPawn()])),
-    roll: null, remaining: 0, anim: null, fork: null, choice: null, then: null, landed: null, effect: null, secret: null, winner: null,
+    roll: null, remaining: 0, anim: null, fork: null, choice: null, then: null, landed: null, effect: null, secret: null, hidden: null, winner: null,
   };
 }
 
@@ -207,13 +219,13 @@ export function boardTick(s: BoardState, now: number, t: Timing, rng: Dice = NO_
 function assertEffectTurn(s: BoardState, playerId: string, turn: number) {
   if (turn !== s.turn) throw new BoardError('Cette action correspond à un tour terminé.');
   if (s.step !== 'effect' || !s.effect) throw new BoardError('Aucune case à résoudre pour l’instant.');
-  if (activePlayer(s) !== playerId) throw new BoardError('Ce n’est pas ton tour.');
+  if (s.effect.kind !== 'mystere' && activePlayer(s) !== playerId) throw new BoardError('Ce n’est pas ton tour.');
 }
 
 /** Action du joueur actif sur la case en cours (réponse à un défi, lancer, enveloppe, destinataire). */
 export function boardEffectAct(s: BoardState, playerId: string, turn: number, act: EffectAct, now: number, t: Timing, rng: Dice, out: BoardOut) {
   assertEffectTurn(s, playerId, turn);
-  try { effectAct(s, act, now, t, rng, out); } catch (e) { throw new BoardError((e as Error).message); }
+  try { effectAct(s, act, now, t, rng, out, playerId); } catch (e) { throw new BoardError((e as Error).message); }
 }
 
 /** Passer sur la case en cours. */
@@ -235,6 +247,7 @@ export function shiftBoard(s: BoardState, d: number) {
   if (e) {
     if (e.playUntil != null) e.playUntil += d;
     if (e.defi?.goAt !== undefined) e.defi.goAt += d;
+    if (e.mystery?.goAt !== undefined) e.mystery.goAt += d;
   }
   if (s.secret?.goAt !== undefined) s.secret.goAt += d;
 }

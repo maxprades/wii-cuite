@@ -94,3 +94,31 @@ export function RouletteWheel({ target, size = 260, spinMs = 3400 }: { target?: 
     </div>
   );
 }
+
+const SUIT_SIGNS = ['♠', '♥', '♦', '♣'];
+const RANK_SIGNS: Record<number, string> = { 11: 'V', 12: 'D', 13: 'R', 14: 'A' };
+
+/** Carte à jouer (Autoroute et jeux de cartes) ; `hidden` = dos de carte. */
+export function PlayingCardView({ card, hidden, size = 90, tone }: { card?: { rank: number; suit: number }; hidden?: boolean; size?: number; tone?: 'ok' | 'ko' }) {
+  if (hidden || !card) return <div className="pcard back" style={{ width: size, height: size * 1.4 }} aria-label="Carte cachée" />;
+  const red = card.suit === 1 || card.suit === 2;
+  const r = RANK_SIGNS[card.rank] ?? String(card.rank);
+  return (
+    <div className={`pcard ${red ? 'red' : ''} ${tone ?? ''}`} style={{ width: size, height: size * 1.4, fontSize: size / 90 + 'em' }} aria-label={`${r}${SUIT_SIGNS[card.suit]}`}>
+      <span className="pc-corner">{r}<br />{SUIT_SIGNS[card.suit]}</span>
+      <span className="pc-mid">{SUIT_SIGNS[card.suit]}</span>
+      <span className="pc-rank">{r}</span>
+    </div>
+  );
+}
+
+/** Coffre au trésor (Trois Coffres). */
+export function Chest({ n, open, trapped, size = 110 }: { n: number; open?: boolean; trapped?: boolean; size?: number }) {
+  return (
+    <div className={`chest ${open ? 'open' : ''} ${open && trapped ? 'trapped' : ''}`} style={{ width: size, height: size * 0.85 }}>
+      <div className="chest-lid" />
+      <div className="chest-body"><b>{n}</b></div>
+      {open && <div className="chest-out">{trapped ? '💥 Piégé !' : '✨ Vide'}</div>}
+    </div>
+  );
+}

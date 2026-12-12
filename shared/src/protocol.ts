@@ -54,8 +54,8 @@ export const schemas = {
     actionId: actionIdSchema,
     /** Démonstration d'une case : le joueur actif est posé dessus (WII_DEMO=1). */
     land: z.object({
-      kind: z.enum(['piege', 'defi', 'hasard', 'attribution']),
-      game: z.enum(['reflexe', 'calcul', 'memoire', 'question', 'de', 'enveloppes', 'roulette']).optional(),
+      kind: z.enum(['piege', 'defi', 'hasard', 'attribution', 'autoroute', 'mystere']),
+      game: z.enum(['reflexe', 'calcul', 'memoire', 'question', 'de', 'enveloppes', 'roulette', 'buzzer', 'des', 'coffres']).optional(),
     }).optional(),
   }),
   boardEffect: z.object({
@@ -74,6 +74,10 @@ export const schemas = {
       z.object({ type: z.literal('go') }),
       z.object({ type: z.literal('pick'), value: z.union([z.literal(0), z.literal(1)]) }),
       z.object({ type: z.literal('give'), to: z.string().min(1).max(64) }),
+      z.object({ type: z.literal('guess'), value: z.enum(['plus', 'moins']) }),
+      z.object({ type: z.literal('buzz'), reactionMs: z.number().min(0).max(60_000).optional(), early: z.boolean().optional() }),
+      z.object({ type: z.literal('roll') }),
+      z.object({ type: z.literal('chest'), value: z.union([z.literal(0), z.literal(1), z.literal(2)]) }),
     ]),
   }),
   playerSheet: z.object({ sheetId: z.string().min(1).max(64), decision: z.enum(['validated', 'skipped']) }),
@@ -130,7 +134,7 @@ export interface PublicOrder {
 }
 
 /** Plateau tel que tout le monde le voit : positions, tour, animation et choix en cours. */
-export type PublicBoard = Omit<BoardState, 'pawns' | 'secret'> & { pawns: Record<string, { tile: number }>; secret?: undefined };
+export type PublicBoard = Omit<BoardState, 'pawns' | 'secret' | 'hidden'> & { pawns: Record<string, { tile: number }>; secret?: undefined; hidden?: undefined };
 
 /** Projection publique : seule information envoyée au Mac et diffusée à la salle. */
 export interface PublicRoom {

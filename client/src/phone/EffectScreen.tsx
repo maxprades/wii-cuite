@@ -3,6 +3,7 @@ import { MEMORY_COLORS, type EffectAct, type PublicPlayer, type PublicRoom } fro
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
 import { CHOICE_STYLE, DieFace, MEMORY_HEX, RouletteWheel, TimeBar, useServerNow } from '../common/effectUi.tsx';
 import { call, newActionId } from '../common/socket.ts';
+import { AutorouteControls, MysteryScreen } from './MysteryScreen.tsx';
 
 const PLAY_TOTAL = { calcul: 10_000, question: 12_000, memoire: 12_000, reflexe: 2500 } as const;
 
@@ -35,6 +36,11 @@ export function EffectScreen({ room, me, status }: { room: PublicRoom; me: strin
   };
   const isSent = (key: string) => sent === `${b.turn}:${key}`;
 
+  if (e.kind === 'mystere') {
+    const giver = <GivePicker room={room} me={me} amount={2} onPick={(id) => act(`give${id}`, { type: 'give', to: id })} sentTo={(id) => isSent(`give${id}`)} />;
+    return <MysteryScreen room={room} me={me} now={now} offset={offset} act={act} isSent={isSent} giver={giver} status={<>{err && <p className="error">{err}</p>}{status}</>} />;
+  }
+
   if (!mine) {
     return (
       <div className="screen board-phone">
@@ -52,7 +58,9 @@ export function EffectScreen({ room, me, status }: { room: PublicRoom; me: strin
   }
 
   let body: React.ReactNode;
-  if (e.kind === 'piege') {
+  if (e.kind === 'autoroute') {
+    body = <AutorouteControls room={room} act={act} isSent={isSent} />;
+  } else if (e.kind === 'piege') {
     body = <Card title={e.title} text={e.text} tone="bad" />;
   } else if (e.kind === 'defi') {
     const d = e.defi!;
@@ -150,6 +158,11 @@ export function EffectScreen({ room, me, status }: { room: PublicRoom; me: strin
 
 function watching(e: NonNullable<PublicRoom['board']>['effect'] & object, byId: Map<string, PublicPlayer>): string {
   if (e.kind === 'piege') return e.text;
+  if (e.kind === 'autoroute') {
+    const a = e.autoroute!;
+    if (e.phase === 'result') return e.result?.summary ?? '';
+    return `roule sur l’Autoroute : carte ${a.cards.length}/5, essai n° ${a.attempt}`;
+  }
   if (e.phase === 'result' && e.result) {
     if (e.recipient) return `distribue ${e.outcome?.amount} à ${byId.get(e.recipient)?.name ?? '?'}`;
     return e.result.summary;

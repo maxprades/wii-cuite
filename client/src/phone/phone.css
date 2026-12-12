@@ -156,3 +156,18 @@
 .fx-card-phone { border-color: #ff6fae; background: linear-gradient(160deg, #fff, #ffe9f3); }
 .fx-card-phone h2 { color: #e0428a; }
 .fx-card-phone p { margin: 0; font-size: 19px; font-weight: 800; color: #435264; }
+
+/* ---------- Autoroute et mystères (bloc 5) ---------- */
+.hl-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.hl-btn { border: 0; border-radius: 22px; min-height: 120px; font-size: 28px; font-weight: 900; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.25); box-shadow: 0 6px 0 rgba(0,0,0,.25); }
+.hl-btn.plus { background: linear-gradient(#5be07a, #26a948); }
+.hl-btn.moins { background: linear-gradient(#ff7a6e, #e8453c); }
+.hl-btn:disabled { opacity: .5; }
+.mys-phone { border-color: #a55eea; background: linear-gradient(170deg, #fff, #f3e9ff); }
+.mys-phone .mys-bang { font-size: 40px; font-weight: 900; color: #fff; background: linear-gradient(#c084fc, #7c3aed); padding: 0 18px; border-radius: 14px; transform: rotate(-3deg); }
+.chest-buttons { display: flex; gap: 8px; justify-content: center; margin-top: 18px; }
+.chest-btn { border: 0; background: transparent; padding: 6px; border-radius: 14px; }
+.chest-btn:active { transform: scale(.95); }
+.two-dice { display: flex; gap: 10px; justify-content: center; }
+.fx-big.small { font-size: 32px; }
+.reflex-pad.buzzer { min-height: 60vh; }

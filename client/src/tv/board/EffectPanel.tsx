@@ -2,8 +2,9 @@ import { BOARD, ZONE_LABELS, type PublicBoard, type PublicPlayer } from '@wii-cu
 import { AvatarThumb } from '../../common/AvatarThumb.tsx';
 import { CHOICE_STYLE, DieFace, MEMORY_HEX, RouletteWheel, TimeBar, useServerNow } from '../../common/effectUi.tsx';
 import { TILE_COLORS } from './boardTextures.ts';
+import { AutoroutePanel, MysteryPanel } from './MysteryPanel.tsx';
 
-const KIND_LABEL = { piege: 'Piège', defi: 'Défi perso', hasard: 'Hasard', attribution: 'Attribution' } as const;
+const KIND_LABEL = { piege: 'Piège', defi: 'Défi perso', hasard: 'Hasard', attribution: 'Attribution', autoroute: 'Case perso', mystere: 'Mystère' } as const;
 const PLAY_TOTAL = { calcul: 10_000, question: 12_000, memoire: 12_000, reflexe: 2500 } as const;
 
 /**
@@ -15,6 +16,14 @@ export function EffectPanel({ board, players, offset, frozenAt }: {
   board: PublicBoard; players: PublicPlayer[]; offset: number; frozenAt: number | null;
 }) {
   const e = board.effect!;
+  if (e.kind === 'mystere') return <MysteryPanel board={board} players={players} offset={offset} frozenAt={frozenAt} />;
+  return <TileEffectPanel board={board} players={players} offset={offset} frozenAt={frozenAt} />;
+}
+
+function TileEffectPanel({ board, players, offset, frozenAt }: {
+  board: PublicBoard; players: PublicPlayer[]; offset: number; frozenAt: number | null;
+}) {
+  const e = board.effect!;
   const now = useServerNow(offset, frozenAt, 60);
   const byId = new Map(players.map((p) => [p.id, p]));
   const who = byId.get(e.player)!;
@@ -22,7 +31,9 @@ export function EffectPanel({ board, players, offset, frozenAt }: {
   const result = e.result;
 
   let body: React.ReactNode = null;
-  if (e.kind === 'piege') {
+  if (e.kind === 'autoroute') {
+    body = <AutoroutePanel board={board} />;
+  } else if (e.kind === 'piege') {
     const to = BOARD.tiles[e.trap!.to]!;
     body = (
       <>
