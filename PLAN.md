@@ -245,3 +245,10 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 - Tribunal : les bots choisissent leurs réponses au hasard (pas d'étiquettes de ton).
 - Le 99 : un humain absent joue automatiquement le coup le plus prudent quand son temps est écoulé.
 - Les textes adultes ont été relus une fois ; une relecture humaine avant une soirée est conseillée.
+
+### Retouche — bots du salon
+- Sur le Mac, une place libre propose « 🤖 Ajouter un bot » (2 au plus, retrait par ✕). Les bots sont toujours prêts et ne comptent pas parmi les 2 humains minimum.
+- Ils jouent toute la partie : dé d'ordre, dé, bifurcations, défis, hasard, Autoroute, mystères et mini-jeux (Quiz, J'ai déjà, PMU, Roulette, Pyramide, Carré ; Tribunal et 99 les font jouer comme leurs propres bots). L'Imposteur reste réservé aux humains (3 minimum).
+- On ne distribue jamais à un bot ; un bot qui distribue choisit un humain au hasard. Ses fiches sont validées d'office (ses points comptent au classement).
+- Sans bots ajoutés, rien ne change : le Tribunal et le 99 ajoutent toujours leurs bots quand il manque des joueurs.
+- Décisions dans `shared/src/bots.ts`, exécution par le serveur (`Room`, même chemin qu'un téléphone) ; tests `server/test/bots.test.ts` et `e2e/bots.spec.ts` (captures `docs/captures/bots/`).

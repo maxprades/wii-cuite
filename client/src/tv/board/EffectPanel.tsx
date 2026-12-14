@@ -67,7 +67,7 @@ function TileEffectPanel({ board, players, offset, frozenAt }: {
       } else if (d.game === 'memoire') {
         body = (
           <>
-            <p className="fx-text">{who.name} refait la suite sur son téléphone…</p>
+            <p className="fx-text">{who.name} refait la suite {who.bot ? 'de mémoire' : 'sur son téléphone'}…</p>
             <div className="mem-seq hidden">{Array.from({ length: d.length ?? 5 }, (_, i) => <i key={i}>?</i>)}</div>
             {bar}
           </>
@@ -120,7 +120,7 @@ function TileEffectPanel({ board, players, offset, frozenAt }: {
       <>
         <p className="fx-text">{e.text}</p>
         <div className="fx-visual">{visual}</div>
-        {e.phase === 'wait' && <div className="fx-ready small">{who.name}, à toi de jouer sur ton téléphone !</div>}
+        {e.phase === 'wait' && <div className="fx-ready small">{who.bot ? `${who.name} 🤖 tente sa chance…` : `${who.name}, à toi de jouer sur ton téléphone !`}</div>}
         <Outcome board={board} byId={byId} />
       </>
     );

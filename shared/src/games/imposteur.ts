@@ -111,7 +111,7 @@ export const IMPOSTEUR: GameDef<ImposteurState> = {
     'Votez en secret pour démasquer l’imposteur.',
     `Démasqué : il reçoit ${IMPOSTEUR_AMOUNT}. Sinon, il distribue ${IMPOSTEUR_AMOUNT}.`,
   ],
-  min: 3, max: 6,
+  min: 3, max: 6, humansOnly: true,
   start(players, _teams, io) {
     const pairs = drawFresh(IMPOSTEUR_PAIRS, io.opts.imposteurRounds, io.seen('imposteur'), io.rng);
     const s: ImposteurState = {

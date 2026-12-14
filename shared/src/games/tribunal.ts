@@ -53,8 +53,12 @@ function refill(s: TribunalState, io: GameIO) {
   for (const p of s.players) while (s.hands[p]!.length < TRIBUNAL_HAND) s.hands[p]!.push(draw(s, io));
 }
 
+/** Juges : les humains seulement (les bots du salon posent des cartes mais ne jugent pas). */
+const judges = (s: TribunalState) => s.humans.filter((h) => !isBot(h));
+
 function startRound(s: TribunalState, io: GameIO) {
-  s.judge = s.humans[s.round % s.humans.length]!;
+  const j = judges(s);
+  s.judge = j[s.round % j.length]!;
   s.phase = 'prompt';
   s.submitted = {};
   s.shown = [];
@@ -107,7 +111,8 @@ export const TRIBUNAL: GameDef<TribunalState> = {
   start(humans, _teams, io) {
     const bots = Array.from({ length: tribunalBots(humans.length) }, (_, i) => `bot:${i}`);
     const players = [...humans, ...bots];
-    const rounds = humans.length < 4 ? humans.length * 2 : humans.length;
+    const real = humans.filter((h) => !isBot(h)).length;
+    const rounds = real < 4 ? real * 2 : real;
     const prompts = drawFresh(TRIBUNAL_PROMPTS, rounds, io.seen('tribunal-q'), io.rng).map((p) => ({ id: p.id, text: p.text }));
     const deck = shuffle(TRIBUNAL_ANSWERS.map((a) => a.id), io.rng);
     const s: TribunalState = {

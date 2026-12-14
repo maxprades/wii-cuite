@@ -8,6 +8,7 @@ import {
   type Award, type BoardOut, type EffectAct, type BoardState, type Choice, type GameSettings, type Ledger, type Phase, type PrivateView, type PublicRoom,
   type PublicSkip, type Timing, type TurnOrderState,
   boardGameAct, boardGameSkip, gameSkipLabel, gamePublic, gamePrivate, DEFAULT_GAME_OPTIONS, startGameSlot, makeTeams, GAMES, sanitizeGameOptions, availableGames, MYSTERY_FREQ_SHARE, type GameAct, type GameOptions, type GameId,
+  boardBotIntents, isBot, gamePlayers, LOBBY_BOT_AVATARS, LOBBY_BOT_IDS, LOBBY_BOT_NAMES, MAX_LOBBY_BOTS, AVATARS, type BotDo, type BotIntent,
 } from '@wii-cuite/shared';
 import type { Rng } from './rng.ts';
 import type { RoomStore } from './store.ts';
@@ -22,6 +23,8 @@ export interface Player {
   /** Identifiants des connexions réseau temporaires (sockets) actuellement ouvertes. */
   sockets: Set<string>;
   joinedAt: number;
+  /** Bot ajouté sur le Mac dans le salon : joue tout seul, sans téléphone. */
+  bot?: boolean;
 }
 
 export class GameError extends Error {}
@@ -128,9 +131,44 @@ export class Room {
     this.assertNameFree(name);
     this.assertAvatarFree(avatarId);
     const p: Player = { id: this.rng.id(), token: this.rng.token(), name, avatarId, ready: false, sockets: new Set(), joinedAt: Date.now() };
-    this.players.push(p);
+    // Les bots restent en fin de liste : un humain prend sa place devant eux.
+    const firstBot = this.players.findIndex((x) => x.bot);
+    if (firstBot < 0) this.players.push(p); else this.players.splice(firstBot, 0, p);
     this.touch();
     return p;
+  }
+
+  get humans() {
+    return this.players.filter((p) => !p.bot);
+  }
+
+  get bots() {
+    return this.players.filter((p) => p.bot);
+  }
+
+  /** Bots du salon (Mac) : 0 à 2, sans dépasser le nombre maximal de joueurs. */
+  setBots(count: number) {
+    if (this.phase !== 'lobby') throw new GameError('Les bots s’ajoutent dans le salon, avant la partie.');
+    const want = Math.max(0, Math.min(MAX_LOBBY_BOTS, Math.round(count)));
+    if (want > this.bots.length && this.players.length >= MAX_PLAYERS) throw new GameError(`La partie est complète (${MAX_PLAYERS} joueurs maximum).`);
+    while (this.bots.length > want) this.players.splice(this.players.lastIndexOf(this.bots[this.bots.length - 1]!), 1);
+    while (this.bots.length < want && this.players.length < MAX_PLAYERS) {
+      const id = LOBBY_BOT_IDS.find((x) => !this.player(x))!;
+      const i = LOBBY_BOT_IDS.indexOf(id as (typeof LOBBY_BOT_IDS)[number]);
+      this.players.push({ id, token: this.rng.token(), name: LOBBY_BOT_NAMES[i]!, avatarId: this.freeAvatar(), ready: true, sockets: new Set(), joinedAt: Date.now(), bot: true });
+    }
+    this.touch('bots', String(this.bots.length));
+  }
+
+  /** Un avatar libre pour un bot (ses préférés d'abord). */
+  private freeAvatar(): string {
+    return this.freeAvatarExcept();
+  }
+
+  private freeAvatarExcept(reserved?: string): string {
+    const taken = new Set(this.players.map((p) => p.avatarId));
+    if (reserved) taken.add(reserved);
+    return [...LOBBY_BOT_AVATARS, ...AVATARS.map((a) => a.id)].find((a) => !taken.has(a))!;
   }
 
   update(playerId: string, change: { name?: string; avatarId?: string }) {
@@ -155,6 +193,7 @@ export class Room {
 
   remove(playerId: string) {
     if (this.phase !== 'lobby') throw new GameError('On ne peut plus retirer de joueur une fois la partie lancée.');
+    if (this.player(playerId)?.bot) { this.players = this.players.filter((p) => p.id !== playerId); this.touch('bots', String(this.bots.length)); return; }
     const before = this.players.length;
     this.players = this.players.filter((p) => p.id !== playerId);
     if (this.players.length === before) throw new GameError('Joueur introuvable.');
@@ -163,10 +202,10 @@ export class Room {
 
   canStart(): { ok: true } | { ok: false; reason: string } {
     if (this.phase !== 'lobby') return { ok: false, reason: 'La partie est déjà lancée.' };
-    if (this.players.length < MIN_PLAYERS) return { ok: false, reason: `Il faut au moins ${MIN_PLAYERS} joueurs.` };
+    if (this.humans.length < MIN_PLAYERS) return { ok: false, reason: `Il faut au moins ${MIN_PLAYERS} joueurs${this.bots.length ? ' (sans compter les bots)' : ''}.` };
     const notReady = this.players.filter((p) => !p.ready);
     if (notReady.length) return { ok: false, reason: `En attente de : ${notReady.map((p) => p.name).join(', ')}` };
-    if (!availableGames(this.players.length, this.gameOptions.enabled).length) {
+    if (!availableGames(this.players.map((p) => p.id), this.gameOptions.enabled).length) {
       return { ok: false, reason: `Aucun mini-jeu activé n’est jouable à ${this.players.length} joueurs : active-en au moins un (l’Imposteur demande 3 joueurs).` };
     }
     return { ok: true };
@@ -195,7 +234,7 @@ export class Room {
   private get ctx() {
     return {
       int: (min: number, max: number) => this.rng.int(min, max),
-      online: (id: string) => (this.presence ? this.presence(id) : (this.player(id)?.sockets.size ?? 0) > 0),
+      online: (id: string) => (isBot(id) ? true : this.presence ? this.presence(id) : (this.player(id)?.sockets.size ?? 0) > 0),
       opts: this.gameOptions,
       name: (id: string) => this.player(id)?.name ?? (id.startsWith('bot:') ? botName(id) : '?'),
       speed: DEFAULT_TIMING.diceMs / this.timing.diceMs,
@@ -216,6 +255,7 @@ export class Room {
 
   private shiftTimes(d: number) {
     if (d <= 0) return;
+    for (const x of this.botDue.values()) { x.at += d; x.seen += d; }
     if (this.orderShownUntil !== null) this.orderShownUntil += d;
     if (this.board) shiftBoard(this.board, d);
   }
@@ -258,6 +298,8 @@ export class Room {
   award(resolutionId: string, awards: Award[]) {
     const now = this.clock();
     const created = award(this.ledger, this.settings, resolutionId, awards, now, () => this.rng.id());
+    // Un bot ne boit pas : ses fiches sont validées d'office (ses points comptent quand même).
+    for (const sh of created) if (this.player(sh.playerId)?.bot) resolveSheet(this.ledger, sh.id, 'validated', now, 'player', sh.playerId);
     this.syncFreeze(now);
     this.touch('award', `${resolutionId} → ${created.length} fiche(s)`);
     return created;
@@ -520,9 +562,88 @@ export class Room {
   /** Prochaine échéance (fin d'animation, fin d'affichage), ou null. Rien n'arrive à échéance pendant une pause. */
   nextDeadline(): number | null {
     if (this.frozen) return null;
-    if (this.phase === 'order-done') return this.orderShownUntil;
-    if (this.phase === 'board') return this.board?.deadline ?? null;
-    return null;
+    const bot = this.planBots(this.clock());
+    const base = this.phase === 'order-done' ? this.orderShownUntil : this.phase === 'board' ? this.board?.deadline ?? null : null;
+    if (bot === null) return base;
+    return base === null ? bot : Math.min(base, bot);
+  }
+
+  /* ---------------- Bots du salon ---------------- */
+
+  /** Heure d'action fixée pour chaque décision de bot attendue (clé → heure serveur). */
+  private botDue = new Map<string, { at: number; seen: number }>();
+
+  /** Décisions attendues des bots du salon, maintenant. */
+  private botIntents(): BotIntent[] {
+    const bots = new Set(this.bots.map((p) => p.id));
+    if (!bots.size || this.pause.manual) return [];
+    if (this.phase === 'order' && this.order) {
+      return pendingRollers(this.order).filter((id) => bots.has(id)).map((bot) => ({
+        key: `order:${this.order!.round}:${bot}`, bot, delay: [900, 2400] as [number, number], decide: (): BotDo => ({ kind: 'roll' }),
+      }));
+    }
+    if (this.phase === 'board' && this.board) return boardBotIntents(this.board, bots);
+    return [];
+  }
+
+  /** Fixe l'heure des nouvelles décisions, oublie celles qui ne sont plus attendues. Renvoie la plus proche. */
+  private planBots(now: number): number | null {
+    const intents = this.botIntents();
+    const keys = new Set(intents.map((i) => i.key));
+    for (const k of this.botDue.keys()) if (!keys.has(k)) this.botDue.delete(k);
+    const speed = this.ctx.speed > 0 ? this.ctx.speed : 1;
+    for (const i of intents) {
+      if (this.botDue.has(i.key)) continue;
+      const think = Math.round(this.rng.int(i.delay[0], i.delay[1] + 1) / speed);
+      this.botDue.set(i.key, { at: Math.max(now + think, i.after !== undefined ? i.after + think : 0), seen: now });
+    }
+    let next: number | null = null;
+    for (const { at } of this.botDue.values()) if (next === null || at < next) next = at;
+    return next;
+  }
+
+  /** Fait agir les bots dont l'heure est venue, par le même chemin qu'un téléphone. */
+  private runBots(now: number): boolean {
+    let acted = false;
+    for (let guard = 0; guard < 12 && !this.frozen; guard++) {
+      this.planBots(now);
+      const due = this.botIntents().find((i) => (this.botDue.get(i.key)?.at ?? Infinity) <= now);
+      if (!due) break;
+      const { seen } = this.botDue.get(due.key)!;
+      this.botDue.delete(due.key);
+      try {
+        this.botAct(due, now, now - seen);
+        acted = true;
+      } catch (e) {
+        // Action devenue impossible (l'état a bougé) : on la réessaiera si elle est encore attendue.
+        this.log.push({ v: this.version, at: now, ev: 'bot-error', info: `${due.key} : ${(e as Error).message}` });
+      }
+    }
+    return acted;
+  }
+
+  private botAct(i: BotIntent, now: number, waited: number) {
+    const d = i.decide(this.ctx, now, Math.max(0, waited));
+    if (this.frozen) throw new GameError('Partie en pause.');
+    if (this.phase === 'order') {
+      const v = this.orderRoll(i.bot);
+      this.touch('bot', `${i.bot} ordre=${v}`);
+      return;
+    }
+    const b = this.mustBoard();
+    const out = newBoardOut();
+    if (d.kind === 'roll') {
+      const v = this.rng.int(1, 7);
+      this.guard(() => boardRoll(b, i.bot, b.turn, v, now, this.timing));
+    } else if (d.kind === 'choose') {
+      this.guard(() => boardChoose(b, i.bot, b.turn, d.choice, now, this.timing));
+    } else if (d.kind === 'effect') {
+      this.guard(() => boardEffectAct(b, i.bot, b.turn, d.act, now, this.timing, this.ctx, out));
+    } else {
+      this.guard(() => boardGameAct(b, i.bot, b.turn, { type: 'play', act: d.act }, now, this.ctx, out));
+    }
+    this.touch('bot', `${i.bot} ${i.key}`);
+    this.applyOut(out);
   }
 
   /** Applique les transitions arrivées à échéance. Renvoie vrai si l'état a changé. */
@@ -538,6 +659,7 @@ export class Room {
     if (this.phase === 'board' && this.board && boardTick(this.board, now, this.timing, this.ctx, out)) changed = true;
     if (changed) this.touch('tick', this.board ? `${this.board.turn}:${this.board.step}` : this.phase);
     this.applyOut(out);
+    if (this.runBots(now)) changed = true;
     return changed;
   }
 
@@ -577,7 +699,8 @@ export class Room {
       },
       limits: { min: MIN_PLAYERS, max: MAX_PLAYERS },
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, avatarId: p.avatarId, ready: p.ready, connected: p.sockets.size > 0, points: this.ledger.points[p.id] ?? 0,
+        id: p.id, name: p.name, avatarId: p.avatarId, ready: p.ready, connected: p.bot ? true : p.sockets.size > 0, points: this.ledger.points[p.id] ?? 0,
+        ...(p.bot ? { bot: true } : {}),
       })),
       order: o && {
         round: o.round,
@@ -670,6 +793,9 @@ export class Room {
   }
 
   private assertAvatarFree(avatarId: string, self?: string) {
+    // Un humain a priorité sur un bot : le bot change d'avatar.
+    const bot = this.players.find((p) => p.bot && p.avatarId === avatarId);
+    if (bot) bot.avatarId = this.freeAvatarExcept(avatarId);
     if (this.players.some((p) => p.id !== self && p.avatarId === avatarId)) throw new GameError('Cet avatar est déjà pris : choisis-en un autre.');
   }
 }

@@ -47,23 +47,33 @@ export interface GameHost {
 
 const ms = (rng: Dice, x: number) => Math.round(x / (rng.speed && rng.speed > 0 ? rng.speed : 1));
 
-export function availableGames(humans: number, enabled: readonly GameId[]): GameId[] {
+/**
+ * Jeux jouables avec ces participants (bots du salon compris). Un jeu réservé
+ * aux humains ne compte que les humains.
+ */
+export function availableGames(players: readonly string[], enabled: readonly GameId[]): GameId[] {
+  const humans = players.filter((p) => !isBot(p)).length;
   return enabled.filter((g) => {
     const def = GAMES[g];
-    return def && humans >= def.min && humans <= def.max;
+    const n = def?.humansOnly ? humans : players.length;
+    return def && n >= def.min && n <= def.max;
   });
 }
+
+/** Participants d'un jeu : tout le monde, sauf les bots du salon pour un jeu réservé aux humains. */
+export const gamePlayers = (def: GameDef, order: readonly string[]) => (def.humansOnly ? order.filter((p) => !isBot(p)) : [...order]);
 
 /** Case Mini-jeu : tire le jeu (le serveur décide, l'animation révèle). Renvoie faux si aucun jeu possible. */
 export function startGameSlot(s: GameHost, now: number, rng: Dice): boolean {
   const opts = rng.opts ?? DEFAULT_GAME_OPTIONS;
-  const pool = availableGames(s.order.length, opts.enabled);
+  const pool = availableGames(s.order, opts.enabled);
   if (!pool.length) return false;
   const id = weightedPick(pool, selectionWeights(pool, s.recentGames), rng);
   const def = GAMES[id]!;
-  const teamMode = !!def.teamable && opts.teams && s.order.length >= 3 && rng.int(0, 2) === 1;
+  const players = gamePlayers(def, s.order);
+  const teamMode = !!def.teamable && opts.teams && players.length >= 3 && rng.int(0, 2) === 1;
   s.game = {
-    id, phase: 'select', pool, mode: teamMode ? 'equipes' : 'solo', teams: teamMode ? makeTeams(s.order, rng) : null,
+    id, phase: 'select', pool, mode: teamMode ? 'equipes' : 'solo', teams: teamMode ? makeTeams(players, rng) : null,
     deadline: now + ms(rng, SLOT_TIMING.selectMs), key: `g${s.turn}`, seenBefore: s.recentGames.includes(id),
     state: null, gives: [], giveSinceAt: null, seq: 0,
   };
@@ -82,7 +92,8 @@ function makeIO(s: GameHost, slot: GameSlot, now: number, rng: Dice, out: BoardO
     online: (id) => (isBot(id) ? true : rng.online ? rng.online(id) : true),
     seen: (bank) => (s.seen[bank] ??= []),
     award(key, list) {
-      const humans = list.filter((x) => !isBot(x.playerId) && x.points > 0);
+      // Les bots propres à un jeu (Tribunal, 99) ne reçoivent rien ; les bots du salon, si (fiche validée d'office).
+      const humans = list.filter((x) => (!isBot(x.playerId) || s.order.includes(x.playerId)) && x.points > 0);
       if (!humans.length) return;
       out.awards.push({
         resolutionId: resolution(key),
@@ -144,7 +155,7 @@ export function gameTick(s: GameHost, now: number, rng: Dice, out: BoardOut): bo
   if (g.phase === 'intro') {
     g.phase = 'play';
     const io = makeIO(s, g, now, rng, out);
-    g.state = def.start([...s.order], g.teams, io);
+    g.state = def.start(gamePlayers(def, s.order), g.teams, io);
     afterChange(s, g, def, now, rng);
     return false;
   }

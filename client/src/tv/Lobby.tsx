@@ -42,9 +42,10 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
 
   const ready = room.players.filter((p) => p.ready).length;
   const n = room.players.length;
-  const canStart = n >= room.limits.min && ready === n;
-  const why = n < room.limits.min
-    ? `Il faut au moins ${room.limits.min} joueurs`
+  const humans = room.players.filter((p) => !p.bot).length;
+  const canStart = humans >= room.limits.min && ready === n;
+  const why = humans < room.limits.min
+    ? `Il faut au moins ${room.limits.min} joueurs${n > humans ? ' (sans compter les bots)' : ''}`
     : ready < n ? `${n - ready} joueur${n - ready > 1 ? 's' : ''} pas encore prêt${n - ready > 1 ? 's' : ''}` : `${n} joueurs prêts !`;
 
   const start = async () => {
@@ -53,6 +54,13 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
     if (!r.ok) setStartError(r.error);
   };
   const kick = (id: string) => call('host:kick', { playerId: id });
+  /**
+   * Bots du salon (2 au plus) : des joueurs pilotés par l'ordinateur qui suivent
+   * toute la partie (plateau, cases, mystères, mini-jeux sauf l'Imposteur).
+   * Sans eux, le Tribunal et le 99 ajoutent toujours leurs propres bots.
+   */
+  const bots = room.players.filter((p) => p.bot).length;
+  const addBot = async () => { const r = await call('host:bots', { count: bots + 1 }); setStartError(r.ok ? null : r.error); };
 
   return (
     <div className="lobby">
@@ -75,16 +83,24 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
       <section className="players">
         {Array.from({ length: room.limits.max }, (_, i) => {
           const p = room.players[i];
-          if (!p) return <div key={`e${i}`} className="slot empty"><div className="n">{i + 1}</div><div>Place libre</div></div>;
+          if (!p) {
+            const canAdd = i === n && bots < 2;
+            return (
+              <div key={`e${i}`} className="slot empty">
+                <div className="n">{i + 1}</div><div>Place libre</div>
+                {canAdd && <button className="btn ghost small add-bot" onClick={addBot} title="Un joueur piloté par l’ordinateur, présent sur le plateau et dans les mini-jeux">🤖 Ajouter un bot</button>}
+              </div>
+            );
+          }
           const av = getAvatar(p.avatarId);
           return (
-            <div key={p.id} className="slot panel pop">
-              <span className={`dot ${p.connected ? '' : 'off'}`} title={p.connected ? 'Connecté' : 'Déconnecté'} />
+            <div key={p.id} className={`slot panel pop ${p.bot ? 'is-bot' : ''}`}>
+              {p.bot ? <span className="bot-badge">🤖 Bot</span> : <span className={`dot ${p.connected ? '' : 'off'}`} title={p.connected ? 'Connecté' : 'Déconnecté'} />}
               <button className="kick" onClick={() => kick(p.id)} title={`Retirer ${p.name}`} aria-label={`Retirer ${p.name}`}>✕</button>
               <AvatarThumb id={p.avatarId} size={150} mood={p.ready ? 'happy' : 'idle'} />
               <div className="name">{p.name}</div>
               <div className="avname">{av?.nom}</div>
-              <div className={`state ${p.ready ? 'ready' : ''}`}>{p.ready ? 'Prêt !' : p.connected ? 'Se prépare…' : 'Hors ligne'}</div>
+              <div className={`state ${p.ready ? 'ready' : ''}`}>{p.bot ? 'Joue tout seul' : p.ready ? 'Prêt !' : p.connected ? 'Se prépare…' : 'Hors ligne'}</div>
             </div>
           );
         })}

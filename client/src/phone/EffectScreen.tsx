@@ -204,7 +204,8 @@ function OutcomeLine({ room }: { room: PublicRoom }) {
 }
 
 function GivePicker({ room, me, amount, onPick, sentTo }: { room: PublicRoom; me: string; amount: number; onPick: (id: string) => void; sentTo: (id: string) => boolean }) {
-  const others = room.board!.order.filter((id) => id !== me).map((id) => room.players.find((p) => p.id === id)!);
+  // On ne distribue jamais à un bot.
+  const others = room.board!.order.filter((id) => id !== me).map((id) => room.players.find((p) => p.id === id)!).filter((p) => !p.bot);
   const any = others.some((p) => sentTo(p.id));
   return (
     <div className="card fx-phone">

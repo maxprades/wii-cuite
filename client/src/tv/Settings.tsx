@@ -26,7 +26,9 @@ export function SettingsPanel({ room, onClose }: { room: PublicRoom; onClose: ()
   };
   const toggleGame = (id: GameId) => send({ enabled: g.enabled.includes(id) ? g.enabled.filter((x) => x !== id) : [...g.enabled, id] });
   const n = Math.max(room.players.length, 2);
-  const playable = availableGames(n, g.enabled);
+  // Jusqu'à deux humains au moins : les places manquantes sont comptées comme des humains.
+  const ids = [...room.players.map((p) => p.id), ...Array.from({ length: n - room.players.length }, (_, i) => `h${i}`)];
+  const playable = availableGames(ids, g.enabled);
   const lim = GAME_OPTION_LIMITS;
   const num = (k: keyof typeof lim, label: string, unit = '', scale = 1) => (
     <label className="st-num">

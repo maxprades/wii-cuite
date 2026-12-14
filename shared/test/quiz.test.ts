@@ -84,6 +84,10 @@ describe('équipes et sélection', () => {
   });
 
   it('les jeux incompatibles avec le nombre d’humains sont retirés', () => {
-    expect(availableGames(6, GAME_IDS)).toContain('quiz');
+    expect(availableGames(['a', 'b', 'c', 'd', 'e', 'f'], GAME_IDS)).toContain('quiz');
+    // Imposteur : 3 humains au moins, les bots du salon ne comptent pas.
+    expect(availableGames(['a', 'b', 'bot:4'], GAME_IDS)).not.toContain('imposteur');
+    expect(availableGames(['a', 'b', 'bot:4'], GAME_IDS)).toContain('quiz');
+    expect(availableGames(['a', 'b', 'c', 'bot:4'], GAME_IDS)).toContain('imposteur');
   });
 });
