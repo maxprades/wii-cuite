@@ -138,7 +138,7 @@ function ProfileScreen({ code, edit, room, notice, onJoined, onCancel }: {
   const [closed, setClosed] = useState<string | null>(null);
 
   useEffect(() => {
-    if (room) { setTaken(room.players.filter((p) => p.avatarId !== edit?.avatarId).map((p) => p.avatarId)); return; }
+    if (room) { setTaken(room.players.filter((p) => !p.bot && p.avatarId !== edit?.avatarId).map((p) => p.avatarId)); return; }
     let alive = true;
     const peek = async () => {
       const r = await call<{ phase: string; takenAvatars: string[]; full: boolean }>('room:peek', { code });

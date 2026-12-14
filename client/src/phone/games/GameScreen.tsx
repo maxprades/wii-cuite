@@ -93,7 +93,8 @@ export function TeamLine({ room, me, teams }: { room: PublicRoom; me: string; te
 }
 
 export function GivePick({ room, me, amount, reason, onPick }: { room: PublicRoom; me: string; amount: number; reason: string; onPick: (id: string) => void }) {
-  const others = room.board!.order.filter((id) => id !== me).map((id) => room.players.find((p) => p.id === id)!);
+  // On ne distribue jamais à un bot.
+  const others = room.board!.order.filter((id) => id !== me).map((id) => room.players.find((p) => p.id === id)!).filter((p) => !p.bot);
   return (
     <div className="card fx-phone">
       <h2>À qui distribues-tu {amount} ?</h2>

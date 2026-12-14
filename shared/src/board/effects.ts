@@ -18,7 +18,7 @@ import { BOARD, TIERS } from './map.ts';
 import type { Pawn } from './rules.ts';
 import type { BoardState, Timing } from './game.ts';
 import { AUTOROUTE_LENGTH, AUTOROUTE_RULE, draw, guessOk, newDeck, type AutoroutePublic, type Guess, type PlayingCard } from './autoroute.ts';
-import { MYSTERY_FREQ_SHARE } from '../games/framework.ts';
+import { MYSTERY_FREQ_SHARE, isBot } from '../games/framework.ts';
 import {
   MYSTERY_RULES, MYSTERY_TITLES, emptyMysterySecret, moveMystery, mysteryQuestion, occupiedTiles, pickMystery, placeMysteries,
   type MysteryPublic, type MysteryReveal, type MysterySecret,
@@ -353,7 +353,9 @@ function settle(s: BoardState, now: number, t: Timing, out: BoardOut) {
     return finish(s, { success: null, skipped: false, summary: o.label }, now, t);
   }
   const giver = e.giver ?? e.player;
-  const others = s.order.filter((id) => id !== giver);
+  // On ne distribue jamais à un bot du salon.
+  const others = s.order.filter((id) => id !== giver && !isBot(id));
+  if (others.length === 0) return finish(s, { success: null, skipped: false, summary: o.label }, now, t);
   if (others.length === 1) return giveTo(s, others[0]!, now, t, out);
   e.phase = 'give';
   s.deadline = null;
@@ -435,7 +437,7 @@ export function effectAct(s: BoardState, act: EffectAct, now: number, t: Timing,
     if (e.phase !== 'give') throw new EffectError('Aucune distribution en attente.');
     const giver = e.giver ?? e.player;
     if (who !== giver) throw new EffectError('C’est à l’autre joueur de choisir.');
-    if (act.to === giver || !s.order.includes(act.to)) throw new EffectError('Choisis un autre joueur.');
+    if (act.to === giver || !s.order.includes(act.to) || isBot(act.to)) throw new EffectError('Choisis un autre joueur.');
     return giveTo(s, act.to, now, t, out);
   }
   if (e.kind === 'mystere') return mysteryAct(s, who, act, now, t, rng, out);

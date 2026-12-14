@@ -39,6 +39,7 @@ export const schemas = {
   hostAttach: z.object({ code: roomCodeSchema, hostToken: tokenSchema }),
   hostStart: z.object({ actionId: actionIdSchema }),
   hostKick: z.object({ playerId: z.string().min(1).max(64) }),
+  hostBots: z.object({ count: z.number().int().min(0).max(6) }),
   peek: z.object({ code: roomCodeSchema }),
   playerJoin: z.object({ code: roomCodeSchema, name: nameSchema, avatarId: avatarIdSchema }),
   playerResume: z.object({ code: roomCodeSchema, token: tokenSchema }),
@@ -110,6 +111,8 @@ export interface PublicPlayer {
   connected: boolean;
   /** Points de jeu (jamais plafonnés). Aucun compteur de consommation n'est publié. */
   points: number;
+  /** Bot ajouté dans le salon (joue tout seul, sans téléphone). */
+  bot?: boolean;
 }
 
 /** État de pause : deux raisons distinctes, la partie ne reprend que quand aucune ne subsiste. */
@@ -196,6 +199,7 @@ export interface ClientToServer {
   'host:attach': (p: unknown, ack: (r: Ack) => void) => void;
   'host:start': (p: unknown, ack: (r: Ack) => void) => void;
   'host:kick': (p: unknown, ack: (r: Ack) => void) => void;
+  'host:bots': (p: unknown, ack: (r: Ack) => void) => void;
   'host:settings': (p: unknown, ack: (r: Ack) => void) => void;
   'host:pause': (p: unknown, ack: (r: Ack) => void) => void;
   'host:skip': (p: unknown, ack: (r: Ack<{ label: string }>) => void) => void;

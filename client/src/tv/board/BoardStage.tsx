@@ -147,7 +147,7 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
               <span className="rk">{i + 1}</span>
               <AvatarThumb id={p.avatarId} size={42} mood="still" />
               <div className="info">
-                <b>{p.name}</b>
+                <b>{p.name}{p.bot && <span className="bot-tag" title="Bot">🤖</span>}</b>
                 <small>{ZONE_LABELS[tile.zone]} · {tile.id === BOARD.finish ? 'au sommet' : `encore ${DISTANCE_TO_FINISH[tile.id]} cases`}</small>
               </div>
               {p.points > 0 && <span className="pts" title="Points de jeu">{p.points} pts</span>}
@@ -162,7 +162,7 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
           <div className="panel hint-card">De la plage au sommet : le premier qui l’atteint <b>pile</b> gagne. <span>{byId.get(board.order[0]!)?.name} commence !</span></div>
         )}
         {board.step === 'roll' && (
-          <div className="panel hint-card pulse">{active.name}, lance le dé sur ton téléphone !{!active.connected && <span className="warn"> (téléphone hors ligne)</span>}</div>
+          <div className="panel hint-card pulse">{active.bot ? <>{active.name} 🤖 secoue le dé…</> : <>{active.name}, lance le dé sur ton téléphone !</>}{!active.connected && <span className="warn"> (téléphone hors ligne)</span>}</div>
         )}
         {(board.step === 'move') && board.roll && board.choice === null && (
           <div className="panel roll-card"><span>{active.name} a fait</span><b>{board.roll.value}</b></div>
@@ -176,7 +176,7 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
               <span className="fk">Bifurcation</span>
               <b>{board.fork.name}</b>
               <span>{active.name} a fait {board.roll?.value} : encore {board.remaining} case{board.remaining > 1 ? 's' : ''} à jouer.</span>
-              <span>Choix sur le téléphone.</span>
+              <span>{active.bot ? `${active.name} réfléchit…` : 'Choix sur le téléphone.'}</span>
             </div>
             <div className="fork-opts">
               {board.fork.options.map((o, i) => (

@@ -26,3 +26,4 @@ export * from './content/banks/imposteur.ts';
 export * from './content/banks/tribunal.ts';
 export * from './content/banks/quiz.ts';
 export * from './games/registry.ts';
+export * from './bots.ts';

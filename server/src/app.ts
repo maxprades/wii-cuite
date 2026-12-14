@@ -189,6 +189,13 @@ export function createApp(opts: AppOptions) {
       broadcast(room);
     });
 
+    on('host:bots', (p) => {
+      const { count } = schemas.hostBots.parse(p);
+      const room = hostRoom(s);
+      room.setBots(count);
+      broadcast(room);
+    });
+
     on('host:settings', (p) => {
       const settings = schemas.hostSettings.parse(p);
       const room = hostRoom(s);
@@ -237,7 +244,7 @@ export function createApp(opts: AppOptions) {
       if (!room) throw new GameError('Aucune partie avec ce code. Vérifie les lettres affichées sur le Mac.');
       return {
         phase: room.phase,
-        takenAvatars: room.players.map((x) => x.avatarId),
+        takenAvatars: room.players.filter((x) => !x.bot).map((x) => x.avatarId),
         count: room.players.length,
         full: room.players.length >= room.publicView().limits.max,
       };

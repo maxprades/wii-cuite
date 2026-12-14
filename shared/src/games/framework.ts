@@ -104,6 +104,8 @@ export interface GameDef<S = any> {
   max: number;
   /** Quiz et Pyramide seulement. */
   teamable?: boolean;
+  /** Jeu réservé aux humains (les bots du salon n'y participent pas). */
+  humansOnly?: boolean;
   start(players: string[], teams: string[][] | null, io: GameIO): S;
   deadline(s: S): number | null;
   /** Échéance atteinte : avance l'état. */
@@ -159,6 +161,11 @@ export function drawFresh<T extends { id: string }>(bank: readonly T[], n: numbe
 
 /** Tire des équipes : 2 humains = individuel ; 3 et 5 : inégales ; 4 et 6 : équilibrées. */
 export function makeTeams(players: string[], rng: Dice): string[][] {
+  if (players.some(isBot)) {
+    // Bots du salon : humains et bots sont répartis à tour de rôle, pour mélanger les équipes.
+    const dealt = [...shuffle(players.filter((p) => !isBot(p)), rng), ...shuffle(players.filter(isBot), rng)];
+    return [dealt.filter((_, i) => i % 2 === 1), dealt.filter((_, i) => i % 2 === 0)];
+  }
   const p = shuffle(players, rng);
   const half = Math.floor(p.length / 2);
   return [p.slice(0, half), p.slice(half)];
@@ -213,8 +220,8 @@ export function weightedPick<T>(items: readonly T[], weights: readonly number[],
 
 export interface Give { id: string; key: string; giver: string; amount: number; reason: string; untilAt: number }
 
-/** Destinataires possibles : les autres humains. */
-export const giveTargets = (humans: string[], giver: string) => humans.filter((h) => h !== giver);
+/** Destinataires possibles : les autres humains (jamais un bot). */
+export const giveTargets = (players: string[], giver: string) => players.filter((h) => h !== giver && !isBot(h));
 
 export function draftsToOut(out: BoardOut, resolutionId: string, label: string, list: AwardDraft[]) {
   if (list.length) out.awards.push({ resolutionId, list: list.map((d) => ({ ...d, label: d.label || label })) });

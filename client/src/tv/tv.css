@@ -35,6 +35,11 @@
 .slot .state.ready { background: #2fb456; color: #fff; }
 .slot .dot { position: absolute; top: .9em; left: .9em; width: .8em; height: .8em; border-radius: 50%; background: #2fb456; box-shadow: 0 0 0 3px #fff; }
 .slot .dot.off { background: #b2bec3; }
+.slot.is-bot { background: #eef6ff; }
+.slot .bot-badge { position: absolute; top: .6em; left: .7em; font-size: .85em; font-weight: 900; color: #3b6fb6; background: #fff; padding: .15em .6em; border-radius: 999px; box-shadow: 0 1px 0 rgba(0,0,0,.08); }
+.slot.is-bot .state { background: #d8e8fb; color: #3b6fb6; }
+.bot-tag { margin-left: .3em; font-size: .85em; }
+.slot.empty .add-bot { margin-top: .6em; font-size: 1em; background: #fff; color: #3b6fb6; font-weight: 900; border: 0; box-shadow: 0 3px 0 rgba(0,0,0,.12); }
 .slot .kick { position: absolute; top: .5em; right: .5em; border: 0; background: transparent; font-size: 1.1em; color: #9aa7b5; padding: .2em .5em; border-radius: 999px; }
 .slot .kick:hover { background: #fde2e1; color: var(--q-red); }
 .slot.pop { animation: pop .45s cubic-bezier(.3,1.6,.5,1); }
