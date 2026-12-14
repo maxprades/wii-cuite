@@ -101,6 +101,8 @@ test('deux humains + deux bots, du salon au Quiz', async ({ browser }) => {
   /** Avance (Passer pour les humains) jusqu'au dé d'un humain : la démo s'y lance sans course avec un bot. */
   const reachHumanRoll = async () => {
     for (let i = 0; i < 120; i++) {
+      // Le mini-jeu a démarré : surtout ne plus appuyer sur Passer.
+      if (await mac.getByText('Quiz des Génies').first().isVisible()) return;
       const botTurn = (await mac.locator('.standings .row.on .bot-tag').count()) > 0;
       if (!botTurn && await demo.isEnabled()) return;
       if (!botTurn && (await skip.isEnabled())) await skip.dispatchEvent('click');
@@ -110,6 +112,7 @@ test('deux humains + deux bots, du salon au Quiz', async ({ browser }) => {
   };
   for (let i = 0; i < 5; i++) {
     await reachHumanRoll();
+    if (await mac.getByText('Quiz des Génies').first().isVisible()) break;
     await demo.selectOption('minijeu:quiz').catch(() => {});
     if (await mac.getByText('Quiz des Génies').first().waitFor({ timeout: 15_000 }).then(() => true, () => false)) break;
   }
