@@ -5,6 +5,7 @@ import { BOARD, TIERS, type Tile, type TileKind } from '@wii-cuite/shared';
 import { makePlanks, makeTileSide, makeTileTop } from './boardTextures.ts';
 import { makeStone } from '../textures.ts';
 import { reduceMotion } from './Island.tsx';
+import { STAIR_STYLE, StairPillarMat } from './Passages.tsx';
 
 export const TILE_R = 0.9;
 const TILE_H = 0.5;
@@ -27,10 +28,17 @@ function TileMesh({ tile, top, side }: { tile: Tile; top: THREE.Material; side: 
       <mesh position={[0, -TILE_H / 2, 0]} material={[side, top, side]} castShadow receiveShadow>
         <cylinderGeometry args={[r, r * 1.06, TILE_H, 28]} />
       </mesh>
-      {tile.deck === 'escalier' && (
+      {tile.deck === 'escalier' && STAIR_STYLE.get(tile.id) === 'lave' && (
+        // Coulée de lave : la case repose sur un gros caillou.
+        <mesh position={[0, (below - y) / 2 - TILE_H / 2, 0]} rotation={[0.2, tile.id, 0.15]} scale={[1.05, (y - below) / 2 + 0.15, 1.05]} castShadow receiveShadow>
+          <dodecahedronGeometry args={[1, 0]} />
+          <StairPillarMat style="lave" />
+        </mesh>
+      )}
+      {tile.deck === 'escalier' && STAIR_STYLE.get(tile.id) !== 'lave' && (
         <mesh position={[0, (below - y) / 2 - TILE_H / 2, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.9, y - below, 1.9]} />
-          <StoneMat />
+          {STAIR_STYLE.has(tile.id) ? <StairPillarMat style={STAIR_STYLE.get(tile.id)!} /> : <StoneMat />}
         </mesh>
       )}
       {(tile.deck === 'ponton' || tile.deck === 'pont') && <Posts deck={tile.deck} y={y} />}
