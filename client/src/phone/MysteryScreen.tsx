@@ -32,7 +32,7 @@ export function MysteryScreen({ room, me, now, offset, act, isSent, giver, statu
       body = (
         <div className="card fx-phone">
           <h2>{m.round!.purpose === 'all' ? 'Lance tes deux dés !' : mine ? 'Égalité : relance !' : 'Relance des autres…'}</h2>
-          {mine && <button className="btn primary wide go-btn" disabled={isSent('roll')} onClick={() => act('roll', { type: 'roll' })}>🎲🎲 Lancer</button>}
+          {mine && <button className="btn primary wide go-btn" disabled={isSent(`roll${m.rounds?.length ?? 0}`)} onClick={() => act(`roll${m.rounds?.length ?? 0}`, { type: 'roll' })}>🎲🎲 Lancer</button>}
           {bar}
         </div>
       );
