@@ -6,14 +6,14 @@ import { Waterfall, edgeRadius, reduceMotion } from './Island.tsx';
 import { makeStone } from '../textures.ts';
 
 /**
- * Passages d'un étage à l'autre : chaque montée a son style, et des marches
- * intermédiaires relient la terrasse du bas, les deux cases d'escalier et la
- * terrasse du haut. Les cases d'escalier sont posées hors de la falaise.
+ * Passages d'un étage à l'autre : chaque montée a son style. Deux cases
+ * d'escalier sont posées hors de la falaise, à un et deux tiers de la hauteur,
+ * puis une vraie case au bord de la terrasse du haut.
  *
  * 1. Plage → jungle : escalier de pierre moussue, à côté d'une cascade.
- * 2. Jungle → ruines : grand escalier de temple, colonnes et torches.
- * 3. Ruines → volcan : cailloux au-dessus d'une coulée de lave.
- * 4. Volcan → sommet : échafaudage et échelle de bois.
+ * 2. Jungle → ruines : grand escalier de temple, colonnes et braseros.
+ * 3. Ruines → volcan : cailloux dans une coulée de lave qui tombe du haut.
+ * 4. Volcan → sommet : échafaudage de bois, demi-marches et cordes.
  */
 export type PassageStyle = 'cascade' | 'temple' | 'lave' | 'bois';
 const STYLES: PassageStyle[] = ['cascade', 'temple', 'lave', 'bois'];
@@ -51,40 +51,48 @@ const lerpSpiral = (a: P3, b: P3, f: number): P3 => {
 
 const edgeAt = (f: Flight, th: number) => edgeRadius(f.k, th) * 1.03 + 0.75;
 
-/** Palier collé à la falaise, entre la dernière case d'escalier et la terrasse du haut (dessus de la marche). */
-function landingOf(f: Flight): P3 {
-  const th2 = thetaOf(f.steps[1].pos), thH = thetaOf(f.high.pos);
-  let dir = thH - th2;
-  dir = ((dir + 540) % 360) - 180;
-  const sgn = Math.sign(dir) || 1;
-  const th = th2 + sgn * 6;
-  return polarP(th, edgeAt(f, th), TIERS[f.k]!.y - 0.05);
-}
+interface StepPoint { pos: P3; side: P3; half: boolean }
 
-// Calculé à la première utilisation (Island et Passages s'importent mutuellement).
-let landings: Map<string, THREE.Vector3> | null = null;
-/** Point de passage du pion entre la dernière marche et la terrasse du haut (dans les deux sens). */
-export function climbVia(from: number, to: number) {
-  landings ??= new Map(FLIGHTS.flatMap((f) => {
-    const v = new THREE.Vector3(...landingOf(f));
-    return [[`${f.steps[1].id}>${f.high.id}`, v], [`${f.high.id}>${f.steps[1].id}`, v]] as [string, THREE.Vector3][];
-  }));
-  return landings.get(`${from}>${to}`) ?? null;
+/**
+ * Marches de l'échafaudage : les cases de la montée et une demi-marche au
+ * milieu de chaque saut (jamais dans la falaise ni sur une case), dans l'ordre.
+ */
+function staircase(f: Flight): StepPoint[] {
+  const chain: P3[] = [f.low, f.steps[0], f.steps[1], f.high].map((t) => t.pos as unknown as P3);
+  const out: StepPoint[] = [];
+  const push = (p: P3, q: P3, half: boolean) => {
+    const tx = q[0] - p[0], tz = q[2] - p[2];
+    const tl = Math.hypot(tx, tz) || 1;
+    out.push({ pos: p, side: [-tz / tl, 0, tx / tl], half });
+  };
+  for (let i = 0; i < chain.length - 1; i++) {
+    const a = chain[i]!, b = chain[i + 1]!;
+    if (i > 0) push(a, b, false);
+    if (i === 2) break; // Les cordes s'arrêtent à la dernière marche, contre la falaise.
+    const p = lerpSpiral(a, b, 0.5);
+    p[1] = a[1] + (b[1] - a[1]) * 0.5;
+    const inCliff = Math.hypot(p[0], p[2]) < edgeAt(f, thetaOf(p)) - 0.05;
+    const onTile = BOARD.tiles.some((t) => Math.hypot(t.pos[0] - p[0], t.pos[2] - p[2]) < 1.0 && Math.abs(t.pos[1] - p[1]) < 1.6);
+    if (!inCliff && !onTile && b[1] - a[1] > 0.3) push(p, lerpSpiral(a, b, 0.51), true);
+  }
+  return out;
 }
 
 /**
- * Points de l'escalier : terrasse du bas → deux cases d'escalier → palier collé
- * à la falaise, chacun avec son axe de marche (pour les cordes). Seul le palier
- * est une marche ajoutée : les cases reposent sur leurs propres piliers ronds.
+ * Place pour un décor à côté de l'escalier, sur la terrasse du bas : hors de la
+ * falaise et à bonne distance de toutes les cases.
  */
-function staircase(f: Flight): { pos: P3; rot: number; side: P3; landing: boolean }[] {
-  const chain: P3[] = [f.low.pos as unknown as P3, f.steps[0].pos as unknown as P3, f.steps[1].pos as unknown as P3, landingOf(f)];
-  return chain.slice(1).map((p, i) => {
-    const prev = chain[i]!;
-    const tx = p[0] - prev[0], tz = p[2] - prev[2];
-    const tl = Math.hypot(tx, tz) || 1;
-    return { pos: p, rot: Math.atan2(tx, tz), side: [-tz / tl, 0, tx / tl] as P3, landing: i === 2 };
-  });
+function spotNear(f: Flight, th: number, dir: number, r: number): P3 | null {
+  const ground = TIERS[f.k - 1]!.y;
+  for (let k = 0; k < 18; k++) {
+    for (const rr of [r, r + 0.9, r + 1.8, r + 2.7, r + 3.3]) {
+      const t = th + dir * k;
+      if (rr < edgeAt(f, t) + 0.3 || rr > edgeRadius(f.k - 1, t) - 0.6) continue;
+      const p = polarP(t, rr, ground);
+      if (BOARD.tiles.every((u) => Math.hypot(u.pos[0] - p[0], u.pos[2] - p[2]) > 1.95 || u.pos[1] > ground + 2.5)) return p;
+    }
+  }
+  return null;
 }
 
 let stoneTex: THREE.Texture | null = null;
@@ -98,50 +106,35 @@ export function StairPillarMat({ style }: { style: PassageStyle }) {
   return <meshStandardMaterial map={stone()} color="#b9d6a4" roughness={0.95} />;
 }
 
-function Filler({ style, pos, rot, side, ground }: { style: PassageStyle; pos: [number, number, number]; rot: number; side: P3; ground: number }) {
+/** Demi-marche de l'échafaudage : une planche sur deux poteaux. */
+function Plank({ pos, side, ground }: { pos: P3; side: P3; ground: number }) {
   const [x, y, z] = pos;
   const h = Math.max(0.3, y - ground);
-  if (style === 'lave') {
-    // Cailloux qui dépassent de la coulée.
-    return (
-      <mesh position={[x, (ground + y) / 2 - 0.1, z]} rotation={[0.3, rot * 3, 0.2]} scale={[0.75, Math.max(0.45, (y - ground) / 2 + 0.1), 0.75]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#2f2725" roughness={1} flatShading />
-      </mesh>
-    );
-  }
-  if (style === 'bois') {
-    return (
-      <group>
-        <mesh position={[x, y - 0.12, z]} castShadow receiveShadow><cylinderGeometry args={[0.95, 0.95, 0.16, 20]} /><meshStandardMaterial color="#a8743f" /></mesh>
-        <mesh position={[x, ground + (h - 0.2) / 2, z]} castShadow><cylinderGeometry args={[0.18, 0.22, h - 0.2, 8]} /><meshStandardMaterial color="#6e4a2a" /></mesh>
-        {[-0.95, 0.95].map((k) => (
-          <mesh key={k} position={[x + side[0] * k, ground + (h + 1) / 2, z + side[2] * k]} castShadow><cylinderGeometry args={[0.07, 0.09, h + 1, 6]} /><meshStandardMaterial color="#6e4a2a" /></mesh>
-        ))}
-      </group>
-    );
-  }
+  const rot = Math.atan2(side[0], side[2]);
   return (
-    <mesh position={[x, ground + (h - 0.12) / 2, z]} castShadow receiveShadow>
-      <cylinderGeometry args={[0.95, 1.0, h - 0.12, 28]} />
-      <StairPillarMat style={style} />
-    </mesh>
+    <group>
+      <mesh position={[x, y - 0.12, z]} rotation={[0, rot, 0]} castShadow receiveShadow><boxGeometry args={[0.7, 0.14, 1.5]} /><meshStandardMaterial color="#a8743f" /></mesh>
+      {[-0.7, 0.7].map((k) => (
+        <mesh key={k} position={[x + side[0] * k, ground + (h + 1) / 2, z + side[2] * k]} castShadow><cylinderGeometry args={[0.07, 0.09, h + 1, 6]} /><meshStandardMaterial color="#6e4a2a" /></mesh>
+      ))}
+    </group>
   );
 }
 
-/** Torche de temple : flamme qui vacille. */
-function Torch({ x, y, z }: { x: number; y: number; z: number }) {
+/** Colonne de temple surmontée d'un brasero. */
+function Column({ p }: { p: P3 }) {
   const flame = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
     if (!flame.current || reduceMotion) return;
-    const t = clock.getElapsedTime() * 9 + x;
+    const t = clock.getElapsedTime() * 9 + p[0];
     flame.current.scale.set(1, 1 + Math.sin(t) * 0.18 + Math.sin(t * 2.3) * 0.08, 1);
   });
   return (
-    <group position={[x, y, z]}>
-      <mesh position={[0, 0.9, 0]} castShadow><cylinderGeometry args={[0.09, 0.12, 1.8, 6]} /><meshStandardMaterial color="#5a3a1e" /></mesh>
-      <mesh position={[0, 1.85, 0]}><cylinderGeometry args={[0.22, 0.12, 0.25, 8]} /><meshStandardMaterial color="#3d3d3d" metalness={0.5} /></mesh>
-      <mesh ref={flame} position={[0, 2.2, 0]}><coneGeometry args={[0.2, 0.6, 8]} /><meshStandardMaterial color="#ffb347" emissive="#ff7a00" emissiveIntensity={2} /></mesh>
+    <group position={p}>
+      <mesh position={[0, 0.15, 0]} castShadow receiveShadow><boxGeometry args={[1.0, 0.3, 1.0]} /><meshStandardMaterial color="#d8ccb0" roughness={1} /></mesh>
+      <mesh position={[0, 1.6, 0]} castShadow><cylinderGeometry args={[0.3, 0.36, 2.6, 10]} /><meshStandardMaterial color="#e3d8bf" roughness={1} flatShading /></mesh>
+      <mesh position={[0, 3.0, 0]} castShadow><cylinderGeometry args={[0.45, 0.3, 0.3, 10]} /><meshStandardMaterial color="#3d3d3d" metalness={0.5} /></mesh>
+      <mesh ref={flame} position={[0, 3.45, 0]}><coneGeometry args={[0.3, 0.7, 8]} /><meshStandardMaterial color="#ffb347" emissive="#ff7a00" emissiveIntensity={2} /></mesh>
     </group>
   );
 }
@@ -163,23 +156,46 @@ function lavaTexture() {
   return t;
 }
 
-/** Coulée de lave : chute le long de la falaise du volcan, puis nappe sous les cailloux. */
+/**
+ * Coulée de lave : elle sort du pied du sommet, traverse la terrasse du volcan
+ * (à l'écart des cases), tombe le long de la falaise puis s'étale sous les
+ * cailloux de l'escalier.
+ */
 function LavaFlow({ f }: { f: Flight }) {
   const tex = useMemo(() => { const t = lavaTexture(); t.repeat.set(1, 2); return t; }, []);
   const flat = useMemo(() => { const t = lavaTexture(); t.repeat.set(2, 1); return t; }, []);
-  useFrame((_, dt) => { if (!reduceMotion) { tex.offset.y += dt * 0.5; flat.offset.y -= dt * 0.25; } });
+  const run = useMemo(() => { const t = lavaTexture(); t.repeat.set(1, 1.5); return t; }, []);
+  useFrame((_, dt) => { if (!reduceMotion) { tex.offset.y += dt * 0.5; flat.offset.y -= dt * 0.25; run.offset.y -= dt * 0.3; } });
   const th0 = thetaOf(f.steps[0].pos), th1 = thetaOf(f.steps[1].pos);
   const mid = (th0 + th1) / 2;
+  // La chute part entre les deux marches, côté marche du bas : la case du haut reste à l'écart.
+  const fall = th0 + (th1 - th0) * 0.25;
   const top = TIERS[f.k]!.y, low = TIERS[f.k - 1]!.y;
-  const edge = edgeRadius(f.k, mid);
+  const edge = edgeRadius(f.k, fall);
   const r0 = edge + 0.45, r1 = Math.hypot(f.low.pos[0], f.low.pos[2]) - 0.75;
   const width = ((Math.abs(th1 - th0) + 16) * Math.PI / 180) * ((r0 + r1) / 2);
-  const [fx, fz] = [Math.sin(deg(mid)) * (edge + 0.62), Math.cos(deg(mid)) * (edge + 0.62)];
-  const [px, pz] = [Math.sin(deg(mid)) * ((r0 + r1) / 2), Math.cos(deg(mid)) * ((r0 + r1) / 2)];
+  const at = (th: number, r: number) => [Math.sin(deg(th)) * r, Math.cos(deg(th)) * r] as const;
+  const [fx, fz] = at(fall, edge + 0.62);
+  const [px, pz] = at(mid, (r0 + r1) / 2);
+  // Ruisseau sur la terrasse du haut, du pied du sommet jusqu'au bord.
+  const src = f.k + 1 < TIERS.length ? edgeRadius(f.k + 1, fall) + 0.2 : 0.5;
+  const [sx, sz] = at(fall, (src + edge + 0.3) / 2);
+  const [hx, hz] = at(fall, src + 0.45);
+  const high = f.k + 1 < TIERS.length ? TIERS[f.k + 1]!.y : top;
   return (
     <group>
-      <mesh position={[fx, (top + low) / 2, fz]} rotation={[0, deg(mid), 0]}>
-        <planeGeometry args={[2.2, top - low + 0.2]} />
+      {high > top && (
+        <mesh position={[hx, (high + top) / 2, hz]} rotation={[0, deg(fall), 0]}>
+          <planeGeometry args={[1.4, high - top + 0.1]} />
+          <meshStandardMaterial map={tex} emissive="#ff4500" emissiveMap={tex} emissiveIntensity={1.1} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+      <mesh position={[sx, top + 0.06, sz]} rotation={[-Math.PI / 2, 0, deg(fall)]}>
+        <planeGeometry args={[1.5, edge + 0.3 - src]} />
+        <meshStandardMaterial map={run} emissive="#ff4500" emissiveMap={run} emissiveIntensity={1.2} />
+      </mesh>
+      <mesh position={[fx, (top + low) / 2, fz]} rotation={[0, deg(fall), 0]}>
+        <planeGeometry args={[1.8, top - low + 0.2]} />
         <meshStandardMaterial map={tex} emissive="#ff4500" emissiveMap={tex} emissiveIntensity={1.1} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[px, low + 0.07, pz]} rotation={[-Math.PI / 2, 0, deg(mid)]}>
@@ -187,6 +203,7 @@ function LavaFlow({ f }: { f: Flight }) {
         <meshStandardMaterial map={flat} emissive="#ff4500" emissiveMap={flat} emissiveIntensity={1} />
       </mesh>
       <pointLight position={[px, low + 1.5, pz]} color="#ff6a00" intensity={18} distance={8} />
+      <pointLight position={[sx, top + 1.2, sz]} color="#ff6a00" intensity={10} distance={6} />
     </group>
   );
 }
@@ -209,48 +226,37 @@ function Ropes({ steps }: { steps: { pos: P3; side: P3 }[] }) {
 }
 
 export function Passages() {
+  const temple = useMemo(() => new Map(FLIGHTS.filter((f) => f.style === 'temple').map((f) => {
+    const th0 = thetaOf(f.steps[0].pos), th1 = thetaOf(f.steps[1].pos);
+    const r = Math.hypot(f.steps[0].pos[0], f.steps[0].pos[2]);
+    return [f, [spotNear(f, th0 - 5, -1, r), spotNear(f, th1 + 5, 1, r)].filter((p): p is P3 => !!p)] as const;
+  })), []);
   return (
     <group>
       {FLIGHTS.map((f, i) => {
         const ground = TIERS[f.k - 1]!.y;
-        const th0 = thetaOf(f.steps[0].pos), th1 = thetaOf(f.steps[1].pos);
-        const r = Math.hypot(f.steps[0].pos[0], f.steps[0].pos[2]);
-        const side = (th: number, rr = r) => [Math.sin(deg(th)) * rr, ground, Math.cos(deg(th)) * rr] as const;
-        const steps = staircase(f);
+        const th0 = thetaOf(f.steps[0].pos);
         return (
           <group key={i}>
-            {steps.filter((p) => p.landing).map((p, j) => <Filler key={j} style={f.style} pos={p.pos} rot={p.rot} side={p.side} ground={ground} />)}
-            {/* Pas sur la terrasse du haut : du palier jusqu'à la première case de l'étage. */}
-            {[1 / 3, 2 / 3].map((k) => {
-              const q = lerpSpiral(landingOf(f), f.high.pos as unknown as P3, k);
-              return (
-                <mesh key={`pas${k}`} position={[q[0], TIERS[f.k]!.y + 0.05, q[2]]} receiveShadow castShadow>
-                  <cylinderGeometry args={[0.55, 0.6, 0.12, 16]} />
-                  <StairPillarMat style={f.style} />
-                </mesh>
-              );
-            })}
             {f.style === 'cascade' && (
               <Waterfall theta={th0 - 7} r={edgeRadius(f.k, th0 - 7) + 0.6} from={TIERS[f.k]!.y + 0.05} to={ground + 0.05} width={2.2} />
             )}
-            {f.style === 'temple' && [th0 - 5, th1 + 5].map((th) => {
-              const [x, y, z] = side(th);
-              return <Torch key={th} x={x} y={y} z={z} />;
-            })}
-            {f.style === 'temple' && [th0 - 5, th1 + 5].map((th) => {
-              const [x, y, z] = side(th, r + 1.2);
-              return (
-                <mesh key={`c${th}`} position={[x, y + 1.4, z]} castShadow>
-                  <cylinderGeometry args={[0.32, 0.38, 2.8, 10]} />
-                  <meshStandardMaterial color="#e3d8bf" roughness={1} flatShading />
-                </mesh>
-              );
-            })}
+            {f.style === 'temple' && temple.get(f)!.map((p, j) => <Column key={j} p={p} />)}
             {f.style === 'lave' && <LavaFlow f={f} />}
-            {f.style === 'bois' && <Ropes steps={steps} />}
+            {f.style === 'bois' && <Scaffold f={f} ground={ground} />}
           </group>
         );
       })}
     </group>
+  );
+}
+
+function Scaffold({ f, ground }: { f: Flight; ground: number }) {
+  const steps = useMemo(() => staircase(f), [f]);
+  return (
+    <>
+      {steps.filter((s) => s.half).map((s, j) => <Plank key={j} pos={s.pos} side={s.side} ground={ground} />)}
+      <Ropes steps={steps} />
+    </>
   );
 }

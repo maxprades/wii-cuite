@@ -60,9 +60,7 @@ describe('carte de l’île', () => {
         const u = T[n]!;
         const d = Math.hypot(u.pos[0] - t.pos[0], u.pos[2] - t.pos[2]);
         expect(d, `écart ${t.id}→${n}`).toBeGreaterThan(2.0);
-        // Dernière marche d'un escalier → terrasse du haut : le pion grimpe par le palier collé à la falaise.
-        const climb = t.deck === 'escalier' && u.deck !== 'escalier';
-        expect(d, `écart ${t.id}→${n}`).toBeLessThan(climb ? 6.5 : 3.6);
+        expect(d, `écart ${t.id}→${n}`).toBeLessThan(3.6);
       }
       for (const u of T) {
         if (u.id <= t.id) continue;

@@ -167,19 +167,23 @@ function build() {
   /**
    * Escalier : deux marches posées contre la falaise de l'étage du dessus, sans
    * jamais y entrer (bord visuel de la falaise, son ondulation et son biseau
-   * compris), à un tiers et deux tiers de la montée. Le pion saute ensuite sur
-   * la terrasse.
+   * compris), à un tiers et deux tiers de la montée, puis une troisième case en
+   * haut, au bord de la terrasse du dessus.
    */
-  const STAIR_CLEAR = 1.65;
-  const stairs = (th1: number, th2: number, upperEdge: number, yLow: number, yHigh: number, zone: Zone, from: number) =>
-    b.run([[th1, upperEdge * 1.025 + STAIR_CLEAR, yLow + (yHigh - yLow) / 3], [th2, upperEdge * 1.025 + STAIR_CLEAR, yLow + ((yHigh - yLow) * 2) / 3]], '..', zone,
-      { exact: true, from, deck: 'escalier' });
+  const STAIR_CLEAR = 1.5;
+  const stairs = (th1: number, th2: number, th3: number, upperEdge: number, yLow: number, yHigh: number, zone: Zone, upper: Zone, from: number) => {
+    const out = upperEdge * 1.025 + STAIR_CLEAR;
+    const [a, c] = b.run([[th1, out, yLow + (yHigh - yLow) / 3], [th2, out, yLow + ((yHigh - yLow) * 2) / 3]], '..', zone, { exact: true, from, deck: 'escalier' });
+    const top: Key = [th3, upperEdge - 1.0, yHigh];
+    const [t] = b.run([top], '.', upper, { exact: true, from: c! });
+    return { ids: [a!, c!, t!], top };
+  };
 
   // ── Escalier vers la jungle ───────────────────────────────────────────
-  const s1 = stairs(105.5, 111.5, EDGE[1], Y0, Y1, 'plage', last(beach2));
+  const s1 = stairs(107, 115, 116.5, EDGE[1], Y0, Y1, 'plage', 'jungle', last(beach2));
 
   // ── Jungle ────────────────────────────────────────────────────────────
-  const jungle = b.run([[114, M1, Y1], [150, M1, Y1]], '.D.MH', 'jungle', { from: last(s1) });
+  const jungle = b.run([s1.top, [150, M1, Y1]], 'D.MH', 'jungle', { after: true, from: last(s1.ids) });
   const m2 = b.fork('La forêt ou le pont de corde', last(jungle), [232, M1, Y1], '.', 'jungle',
     // Chemin prudent : le long du bord de la forêt, puis un gué de pierres.
     { keys: [[150, M1, Y1], [160, 19.4, Y1], [222, 19.4, Y1], [232, M1, Y1]], kinds: '..M..A....' },
@@ -188,10 +192,10 @@ function build() {
   const jungle2 = b.run([[232, M1, Y1], [250, M1, Y1]], 'M.', 'jungle', { after: true, from: m2 });
 
   // ── Escalier vers les ruines ──────────────────────────────────────────
-  const s2 = stairs(256.8, 264.7, EDGE[2], Y1, Y2, 'jungle', last(jungle2));
+  const s2 = stairs(258.5, 268.5, 268.5, EDGE[2], Y1, Y2, 'jungle', 'ruines', last(jungle2));
 
   // ── Ruines ────────────────────────────────────────────────────────────
-  const ruins = b.run([[266, M2, Y2], [290, M2, Y2]], '.A.', 'ruines', { from: last(s2) });
+  const ruins = b.run([s2.top, [290, M2, Y2]], 'A.', 'ruines', { after: true, from: last(s2.ids) });
   const m3 = b.fork('La cour du temple ou le couloir piégé', last(ruins), [385, M2, Y2], 'M', 'ruines',
     // Chemin prudent : le tour de la cour du temple, côté falaise.
     { keys: [[290, M2, Y2], [301, 13.9, Y2], [374, 13.9, Y2], [385, M2, Y2]], kinds: '...M...H.' },
@@ -200,10 +204,10 @@ function build() {
   const ruins2 = b.run([[385, M2, Y2], [397, M2, Y2]], 'H', 'ruines', { after: true, from: m3 });
 
   // ── Escalier vers le volcan ───────────────────────────────────────────
-  const s3 = stairs(407, 418.3, EDGE[3], Y2, Y3, 'ruines', last(ruins2));
+  const s3 = stairs(409.5, 423.5, 425, EDGE[3], Y2, Y3, 'ruines', 'volcan', last(ruins2));
 
   // ── Volcan ────────────────────────────────────────────────────────────
-  const volcano = b.run([[422, M3, Y3], [460, M3, Y3]], '.M.', 'volcan', { from: last(s3) });
+  const volcano = b.run([s3.top, [460, M3, Y3]], 'M.', 'volcan', { after: true, from: last(s3.ids) });
   const m4 = b.fork('Le sentier ou la coulée de lave', last(volcano), [580, M3, Y3], '.', 'volcan',
     // Chemin prudent : le sentier extérieur, au bord de la terrasse.
     { keys: [[460, M3, Y3], [474, 8.8, Y3], [566, 8.8, Y3], [580, M3, Y3]], kinds: '..A.M.H' },
@@ -212,8 +216,8 @@ function build() {
   const volcano2 = b.run([[580, M3, Y3], [600, M3, Y3]], 'D', 'volcan', { after: true, from: m4 });
 
   // ── Dernier escalier et sommet ────────────────────────────────────────
-  const s4 = stairs(617.5, 639, EDGE[4], Y3, Y4, 'volcan', last(volcano2));
-  b.run([[668, 0.4, Y4]], 'F', 'sommet', { from: last(s4) });
+  const s4 = stairs(622.5, 650.5, 666.5, EDGE[4], Y3, Y4, 'volcan', 'sommet', last(volcano2));
+  b.run([[668, 0.4, Y4]], 'F', 'sommet', { from: last(s4.ids) });
 
   return { tiles: b.tiles, forks: b.forks };
 }

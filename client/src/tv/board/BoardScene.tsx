@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { BOARD, type PublicBoard, type PublicPlayer } from '@wii-cuite/shared';
 import { Island, occlusion, reduceMotion } from './Island.tsx';
 import { Tiles, tilePos } from './Tiles.tsx';
-import { climbVia } from './Passages.tsx';
 import { Avatar3D, type AvatarAnim } from '../../common/avatar3d/Avatar3D.tsx';
 import { dieQuaternion, makeDieFaces } from '../textures.ts';
 
@@ -47,10 +46,7 @@ export function pawnPlace(b: PublicBoard, playerId: string, t: number, out: THRE
     const i = Math.min(steps - 1, Math.floor(k));
     const f = k - i;
     const A = tilePos(anim.path[i]!), B = tilePos(anim.path[i + 1]!);
-    // Haut d'un escalier : le pion passe par le palier collé à la falaise.
-    const via = anim.style !== 'fall' ? climbVia(anim.path[i]!, anim.path[i + 1]!) : null;
-    if (via) { if (f < 0.5) alongSpiral(A, via, f * 2, out); else alongSpiral(via, B, (f - 0.5) * 2, out); }
-    else alongSpiral(A, B, f, out);
+    alongSpiral(A, B, f, out);
     const moving = k > 0 && k < steps;
     if (anim.style === 'fall') {
       // Chute : le pion est projeté vers l'extérieur de la montagne puis retombe à l'étage inférieur.
