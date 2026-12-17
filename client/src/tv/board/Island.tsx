@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BOARD, TIERS } from '@wii-cuite/shared';
 import { groundTextures, makeWater } from './boardTextures.ts';
 import { makeBark } from '../textures.ts';
+import { Passages } from './Passages.tsx';
 import { onPrefs, prefs } from '../../common/prefs.ts';
 import { Props } from './Props.tsx';
 
@@ -148,7 +149,7 @@ function Sea() {
 }
 
 /** Chute d'eau : plan à texture défilante. */
-function Waterfall({ theta, r, from, to, width, outward = true }: { theta: number; r: number; from: number; to: number; width: number; outward?: boolean }) {
+export function Waterfall({ theta, r, from, to, width, outward = true }: { theta: number; r: number; from: number; to: number; width: number; outward?: boolean }) {
   const water = useMemo(() => { const t = makeWater(); t.repeat.set(1, (from - to) / 3); return t; }, [from, to]);
   useFrame((_, dt) => { if (!reduceMotion) water.offset.y += dt * 1.6; });
   const [x, z] = toXZ(theta, r);
@@ -168,7 +169,7 @@ function Waterfall({ theta, r, from, to, width, outward = true }: { theta: numbe
 }
 
 /** Bande d'eau à plat (rivière, fond du ravin). */
-function River({ theta, r0, r1, y, width }: { theta: number; r0: number; r1: number; y: number; width: number }) {
+export function River({ theta, r0, r1, y, width }: { theta: number; r0: number; r1: number; y: number; width: number }) {
   const water = useMemo(() => { const t = makeWater(); t.repeat.set(1, (r1 - r0) / 3); return t; }, [r0, r1]);
   useFrame((_, dt) => { if (!reduceMotion) water.offset.y -= dt * 0.6; });
   const [x, z] = toXZ(theta, (r0 + r1) / 2);
@@ -188,8 +189,11 @@ export function rand(seed: number) {
 }
 
 const tilesXZ = BOARD.tiles.map((t) => [t.pos[0], t.pos[1], t.pos[2]] as const);
+const stairsXZ = BOARD.tiles.filter((t) => t.deck === 'escalier').map((t) => [t.pos[0], t.pos[1], t.pos[2]] as const);
 export function freeSpot(x: number, z: number, y: number, clear: number) {
   for (const [tx, ty, tz] of tilesXZ) if (Math.abs(ty - y) < 3.2 && Math.hypot(tx - x, tz - z) < clear) return false;
+  // Montées entre étages : on garde la vue dégagée devant les escaliers.
+  for (const [tx, , tz] of stairsXZ) if (Math.hypot(tx - x, tz - z) < 4.5) return false;
   const th = thetaOf(x, z), r = Math.hypot(x, z);
   if (Math.abs(th - RIVER.theta) < 8) return false;
   if (th > RAVINE.a - 4 && th < RAVINE.b + 4 && r > RAVINE.rIn - 1 && r < RAVINE.rOut + 1.5) return false;
@@ -416,6 +420,7 @@ export function Island() {
       <Crater />
       <Summit />
       <Props bark={bark} />
+      <Passages />
     </group>
   );
 }

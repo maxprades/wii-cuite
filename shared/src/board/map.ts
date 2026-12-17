@@ -49,6 +49,8 @@ export const TIERS: { zone: Zone; y: number; radius: number }[] = [
 ];
 const TILE_LIFT = 0.28;
 const [Y0, Y1, Y2, Y3, Y4] = TIERS.map((t) => t.y + TILE_LIFT) as [number, number, number, number, number];
+/** Bord visuel de chaque terrasse (rayon de la falaise dessinée sur le Mac). */
+const EDGE = [27, 20.5, 14.6, 9.8, 4.4] as const;
 /** Rayons des allées sur chaque terrasse. */
 const M0 = 23.7, M1 = 17.7, M2 = 12.5, M3 = 7.3;
 
@@ -118,14 +120,14 @@ class Builder {
    * Tronçon de cases. `kinds` donne une lettre par case ; les extrémités de `keys`
    * sont incluses sauf si `between` (cases strictement entre deux cases existantes).
    */
-  run(keys: Key[], kinds: string, zone: Zone, opts: { deck?: Deck | ((r: number, i: number) => Deck); between?: boolean; after?: boolean; from?: number } = {}): number[] {
+  run(keys: Key[], kinds: string, zone: Zone, opts: { deck?: Deck | ((r: number, i: number) => Deck); between?: boolean; after?: boolean; exact?: boolean; from?: number } = {}): number[] {
     const n = kinds.length;
     const s = sampler(keys);
     const ids: number[] = [];
     for (let i = 0; i < n; i++) {
-      // between : strictement entre les extrémités ; after : sans la première, avec la dernière.
+      // between : strictement entre les extrémités ; after : sans la première, avec la dernière ; exact : une case par clé.
       const f = opts.between ? (i + 1) / (n + 1) : opts.after ? (i + 1) / n : n === 1 ? 0 : i / (n - 1);
-      const pos = s.at(f);
+      const pos = opts.exact ? polar(...keys[i]!) : s.at(f);
       const r = Math.hypot(pos[0], pos[2]);
       const deck = typeof opts.deck === 'function' ? opts.deck(r, i) : opts.deck ?? 'sol';
       ids.push(this.add(pos, KIND[kinds[i]!]!, zone, deck));
@@ -162,11 +164,26 @@ function build() {
     { keys: [[30, M0, Y0], [40, 22.1, Y0], [78, 22.1, Y0], [88, M0, Y0]], kinds: '.PD.PAH.' });
   const beach2 = b.run([[88, M0, Y0], [100, M0, Y0]], 'M.', 'plage', { after: true, from: m1 });
 
+  /**
+   * Escalier : deux marches posées contre la falaise de l'étage du dessus, sans
+   * jamais y entrer (bord visuel de la falaise, son ondulation et son biseau
+   * compris), à un tiers et deux tiers de la montée, puis une troisième case en
+   * haut, au bord de la terrasse du dessus.
+   */
+  const STAIR_CLEAR = 1.5;
+  const stairs = (th1: number, th2: number, th3: number, upperEdge: number, yLow: number, yHigh: number, zone: Zone, upper: Zone, from: number) => {
+    const out = upperEdge * 1.025 + STAIR_CLEAR;
+    const [a, c] = b.run([[th1, out, yLow + (yHigh - yLow) / 3], [th2, out, yLow + ((yHigh - yLow) * 2) / 3]], '..', zone, { exact: true, from, deck: 'escalier' });
+    const top: Key = [th3, upperEdge - 1.0, yHigh];
+    const [t] = b.run([top], '.', upper, { exact: true, from: c! });
+    return { ids: [a!, c!, t!], top };
+  };
+
   // ── Escalier vers la jungle ───────────────────────────────────────────
-  const s1 = b.run([[100, M0, Y0], [104, M0 - 2.2, Y0 + 0.4], [111, M1 + 1.6, Y1 - 0.2], [114, M1, Y1]], '..', 'plage', { between: true, from: last(beach2), deck: 'escalier' });
+  const s1 = stairs(107, 115, 116.5, EDGE[1], Y0, Y1, 'plage', 'jungle', last(beach2));
 
   // ── Jungle ────────────────────────────────────────────────────────────
-  const jungle = b.run([[114, M1, Y1], [150, M1, Y1]], '.D.MH', 'jungle', { from: last(s1) });
+  const jungle = b.run([s1.top, [150, M1, Y1]], 'D.MH', 'jungle', { after: true, from: last(s1.ids) });
   const m2 = b.fork('La forêt ou le pont de corde', last(jungle), [232, M1, Y1], '.', 'jungle',
     // Chemin prudent : le long du bord de la forêt, puis un gué de pierres.
     { keys: [[150, M1, Y1], [160, 19.4, Y1], [222, 19.4, Y1], [232, M1, Y1]], kinds: '..M..A....' },
@@ -175,10 +192,10 @@ function build() {
   const jungle2 = b.run([[232, M1, Y1], [250, M1, Y1]], 'M.', 'jungle', { after: true, from: m2 });
 
   // ── Escalier vers les ruines ──────────────────────────────────────────
-  const s2 = b.run([[250, M1, Y1], [255, M1 - 2, Y1 + 0.4], [262, M2 + 1.6, Y2 - 0.2], [266, M2, Y2]], '..', 'jungle', { between: true, from: last(jungle2), deck: 'escalier' });
+  const s2 = stairs(258.5, 268.5, 268.5, EDGE[2], Y1, Y2, 'jungle', 'ruines', last(jungle2));
 
   // ── Ruines ────────────────────────────────────────────────────────────
-  const ruins = b.run([[266, M2, Y2], [290, M2, Y2]], '.A.', 'ruines', { from: last(s2) });
+  const ruins = b.run([s2.top, [290, M2, Y2]], 'A.', 'ruines', { after: true, from: last(s2.ids) });
   const m3 = b.fork('La cour du temple ou le couloir piégé', last(ruins), [385, M2, Y2], 'M', 'ruines',
     // Chemin prudent : le tour de la cour du temple, côté falaise.
     { keys: [[290, M2, Y2], [301, 13.9, Y2], [374, 13.9, Y2], [385, M2, Y2]], kinds: '...M...H.' },
@@ -187,10 +204,10 @@ function build() {
   const ruins2 = b.run([[385, M2, Y2], [397, M2, Y2]], 'H', 'ruines', { after: true, from: m3 });
 
   // ── Escalier vers le volcan ───────────────────────────────────────────
-  const s3 = b.run([[397, M2, Y2], [404, M2 - 1.8, Y2 + 0.4], [416, M3 + 1.4, Y3 - 0.2], [422, M3, Y3]], '..', 'ruines', { between: true, from: last(ruins2), deck: 'escalier' });
+  const s3 = stairs(409.5, 423.5, 425, EDGE[3], Y2, Y3, 'ruines', 'volcan', last(ruins2));
 
   // ── Volcan ────────────────────────────────────────────────────────────
-  const volcano = b.run([[422, M3, Y3], [460, M3, Y3]], '.M.', 'volcan', { from: last(s3) });
+  const volcano = b.run([s3.top, [460, M3, Y3]], 'M.', 'volcan', { after: true, from: last(s3.ids) });
   const m4 = b.fork('Le sentier ou la coulée de lave', last(volcano), [580, M3, Y3], '.', 'volcan',
     // Chemin prudent : le sentier extérieur, au bord de la terrasse.
     { keys: [[460, M3, Y3], [474, 8.8, Y3], [566, 8.8, Y3], [580, M3, Y3]], kinds: '..A.M.H' },
@@ -199,8 +216,8 @@ function build() {
   const volcano2 = b.run([[580, M3, Y3], [600, M3, Y3]], 'D', 'volcan', { after: true, from: m4 });
 
   // ── Dernier escalier et sommet ────────────────────────────────────────
-  const s4 = b.run([[600, M3, Y3], [610, M3 - 1.6, Y3 + 0.5], [630, 3.4, Y4 - 0.2], [645, 1.4, Y4]], '..', 'volcan', { between: true, from: last(volcano2), deck: 'escalier' });
-  b.run([[668, 0.4, Y4]], 'F', 'sommet', { from: last(s4) });
+  const s4 = stairs(622.5, 650.5, 666.5, EDGE[4], Y3, Y4, 'volcan', 'sommet', last(volcano2));
+  b.run([[668, 0.4, Y4]], 'F', 'sommet', { from: last(s4.ids) });
 
   return { tiles: b.tiles, forks: b.forks };
 }
