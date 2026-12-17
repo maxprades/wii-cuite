@@ -30,14 +30,15 @@ function TileMesh({ tile, top, side }: { tile: Tile; top: THREE.Material; side: 
       </mesh>
       {tile.deck === 'escalier' && STAIR_STYLE.get(tile.id) === 'lave' && (
         // Coulée de lave : la case repose sur un gros caillou.
-        <mesh position={[0, (below - y) / 2 - TILE_H / 2, 0]} rotation={[0.2, tile.id, 0.15]} scale={[1.05, (y - below) / 2 + 0.15, 1.05]} castShadow receiveShadow>
+        <mesh position={[0, (below - y) / 2 - TILE_H / 2 - 0.1, 0]} rotation={[0, tile.id, 0]} scale={[1.0, (y - below) / 2 - 0.05, 1.0]} castShadow receiveShadow>
           <dodecahedronGeometry args={[1, 0]} />
           <StairPillarMat style="lave" />
         </mesh>
       )}
       {tile.deck === 'escalier' && STAIR_STYLE.get(tile.id) !== 'lave' && (
+        // Pilier rond sous la case : les marches s'alignent sans se chevaucher.
         <mesh position={[0, (below - y) / 2 - TILE_H / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.9, y - below, 1.9]} />
+          {STAIR_STYLE.has(tile.id) ? <cylinderGeometry args={[0.95, 1.0, y - below, 28]} /> : <boxGeometry args={[1.9, y - below, 1.9]} />}
           {STAIR_STYLE.has(tile.id) ? <StairPillarMat style={STAIR_STYLE.get(tile.id)!} /> : <StoneMat />}
         </mesh>
       )}

@@ -49,11 +49,6 @@ const lerpSpiral = (a: P3, b: P3, f: number): P3 => {
   return [Math.sin(th) * r, a[1] + (b[1] - a[1]) * f, Math.cos(th) * r];
 };
 
-/**
- * Escalier continu : terrasse du bas → deux cases d'escalier → palier collé à la
- * falaise → bord de la terrasse du haut. Des marches remplissent les trous,
- * jamais sur une case ni dans la falaise.
- */
 const edgeAt = (f: Flight, th: number) => edgeRadius(f.k, th) * 1.03 + 0.75;
 
 /** Palier collé à la falaise, entre la dernière case d'escalier et la terrasse du haut (dessus de la marche). */
@@ -77,28 +72,19 @@ export function climbVia(from: number, to: number) {
   return landings.get(`${from}>${to}`) ?? null;
 }
 
-function staircase(f: Flight): { pos: P3; rot: number; side: P3 }[] {
-  const edgeAt2 = (th: number) => edgeAt(f, th);
-  const landing = landingOf(f);
-  const chain: P3[] = [f.low.pos as unknown as P3, f.steps[0].pos as unknown as P3, f.steps[1].pos as unknown as P3, landing];
-  const tiles = [f.low, ...f.steps, f.high];
-  const out: { pos: P3; rot: number; side: P3 }[] = [];
-  for (let i = 0; i < chain.length - 1; i++) {
-    const a = chain[i]!, b = chain[i + 1]!;
-    // Une demi-marche au milieu de chaque saut (et le palier contre la falaise) : de vraies marches d'un tiers de hauteur.
-    const n = 2;
-    for (let j = 1; j <= n; j++) {
-      const p = lerpSpiral(a, b, j / n);
-      const th = thetaOf(p);
-      if (Math.hypot(p[0], p[2]) < edgeAt2(th) - 0.05) continue;
-      if (tiles.some((t) => Math.hypot(t.pos[0] - p[0], t.pos[2] - p[2]) < 0.6)) continue;
-      const q = lerpSpiral(a, b, Math.min(1, j / n + 0.01));
-      const tx = q[0] - p[0], tz = q[2] - p[2];
-      const tl = Math.hypot(tx, tz) || 1;
-      out.push({ pos: p, rot: Math.atan2(tx, tz), side: [-tz / tl, 0, tx / tl] });
-    }
-  }
-  return out;
+/**
+ * Points de l'escalier : terrasse du bas → deux cases d'escalier → palier collé
+ * à la falaise, chacun avec son axe de marche (pour les cordes). Seul le palier
+ * est une marche ajoutée : les cases reposent sur leurs propres piliers ronds.
+ */
+function staircase(f: Flight): { pos: P3; rot: number; side: P3; landing: boolean }[] {
+  const chain: P3[] = [f.low.pos as unknown as P3, f.steps[0].pos as unknown as P3, f.steps[1].pos as unknown as P3, landingOf(f)];
+  return chain.slice(1).map((p, i) => {
+    const prev = chain[i]!;
+    const tx = p[0] - prev[0], tz = p[2] - prev[2];
+    const tl = Math.hypot(tx, tz) || 1;
+    return { pos: p, rot: Math.atan2(tx, tz), side: [-tz / tl, 0, tx / tl] as P3, landing: i === 2 };
+  });
 }
 
 let stoneTex: THREE.Texture | null = null;
@@ -127,16 +113,17 @@ function Filler({ style, pos, rot, side, ground }: { style: PassageStyle; pos: [
   if (style === 'bois') {
     return (
       <group>
-        <mesh position={[x, y - 0.12, z]} rotation={[0, rot + Math.PI / 2, 0]} castShadow receiveShadow><boxGeometry args={[1.5, 0.14, 0.7]} /><meshStandardMaterial color="#a8743f" /></mesh>
-        {[-0.7, 0.7].map((k) => (
+        <mesh position={[x, y - 0.12, z]} castShadow receiveShadow><cylinderGeometry args={[0.95, 0.95, 0.16, 20]} /><meshStandardMaterial color="#a8743f" /></mesh>
+        <mesh position={[x, ground + (h - 0.2) / 2, z]} castShadow><cylinderGeometry args={[0.18, 0.22, h - 0.2, 8]} /><meshStandardMaterial color="#6e4a2a" /></mesh>
+        {[-0.95, 0.95].map((k) => (
           <mesh key={k} position={[x + side[0] * k, ground + (h + 1) / 2, z + side[2] * k]} castShadow><cylinderGeometry args={[0.07, 0.09, h + 1, 6]} /><meshStandardMaterial color="#6e4a2a" /></mesh>
         ))}
       </group>
     );
   }
   return (
-    <mesh position={[x, ground + (h - 0.12) / 2, z]} rotation={[0, rot + Math.PI / 2, 0]} castShadow receiveShadow>
-      <boxGeometry args={[1.5, h - 0.12, 0.8]} />
+    <mesh position={[x, ground + (h - 0.12) / 2, z]} castShadow receiveShadow>
+      <cylinderGeometry args={[0.95, 1.0, h - 0.12, 28]} />
       <StairPillarMat style={style} />
     </mesh>
   );
@@ -206,7 +193,7 @@ function LavaFlow({ f }: { f: Flight }) {
 
 /** Garde-corps de corde de part et d'autre des marches de bois. */
 function Ropes({ steps }: { steps: { pos: P3; side: P3 }[] }) {
-  const curves = useMemo(() => [-0.7, 0.7].map((k) => steps.length > 1
+  const curves = useMemo(() => [-1.05, 1.05].map((k) => steps.length > 1
     ? new THREE.CatmullRomCurve3(steps.map((s) => new THREE.Vector3(s.pos[0] + s.side[0] * k, s.pos[1] + 0.85, s.pos[2] + s.side[2] * k)))
     : null), [steps]);
   return (
@@ -232,7 +219,17 @@ export function Passages() {
         const steps = staircase(f);
         return (
           <group key={i}>
-            {steps.map((p, j) => <Filler key={j} style={f.style} pos={p.pos} rot={p.rot} side={p.side} ground={ground} />)}
+            {steps.filter((p) => p.landing).map((p, j) => <Filler key={j} style={f.style} pos={p.pos} rot={p.rot} side={p.side} ground={ground} />)}
+            {/* Pas sur la terrasse du haut : du palier jusqu'à la première case de l'étage. */}
+            {[1 / 3, 2 / 3].map((k) => {
+              const q = lerpSpiral(landingOf(f), f.high.pos as unknown as P3, k);
+              return (
+                <mesh key={`pas${k}`} position={[q[0], TIERS[f.k]!.y + 0.05, q[2]]} receiveShadow castShadow>
+                  <cylinderGeometry args={[0.55, 0.6, 0.12, 16]} />
+                  <StairPillarMat style={f.style} />
+                </mesh>
+              );
+            })}
             {f.style === 'cascade' && (
               <Waterfall theta={th0 - 7} r={edgeRadius(f.k, th0 - 7) + 0.6} from={TIERS[f.k]!.y + 0.05} to={ground + 0.05} width={2.2} />
             )}
