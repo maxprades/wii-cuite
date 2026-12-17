@@ -58,9 +58,11 @@ export function MysteryScreen({ room, me, now, offset, act, isSent, giver, statu
     const mine = r.rolls[me];
     body = (
       <div className="card fx-phone">
+        {r.purpose !== 'all' && <div className="fx-pill relance">Relance !</div>}
         <h2>{mine ? 'Tes dés' : 'Les dés des autres'}</h2>
-        {mine && <div className="two-dice big"><DieFace value={mine[0]} size={90} /><DieFace value={mine[1]} size={90} /></div>}
-        {mine && <div className="fx-big">{mine[0] + mine[1]}</div>}
+        {mine && <div className="two-dice big" key={m.rounds!.length}><DieFace value={mine[0]} size={90} roll /><DieFace value={mine[1]} size={90} roll rollMs={1300} /></div>}
+        {mine && <DelayedTotal key={m.rounds!.length} value={mine[0] + mine[1]} />}
+        {!mine && <div className="two-dice others">{r.players.map((id) => <span key={`${m.rounds!.length}-${id}`} className="od"><b>{room.players.find((p) => p.id === id)?.name}</b><DieFace value={r.rolls[id]![0]} size={44} roll /><DieFace value={r.rolls[id]![1]} size={44} roll rollMs={1300} /></span>)}</div>}
       </div>
     );
   } else if (e.phase === 'give' && e.giver === me) {
@@ -153,3 +155,9 @@ export function AutorouteControls({ room, act, isSent }: { room: PublicRoom; act
   );
 }
 
+/** Total des dés affiché une fois l'animation finie. */
+function DelayedTotal({ value }: { value: number }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setShown(true), 1350); return () => clearTimeout(id); }, []);
+  return <div className="fx-big">{shown ? value : '…'}</div>;
+}
