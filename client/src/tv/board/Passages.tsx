@@ -3,20 +3,20 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BOARD, TIERS, type Tile } from '@wii-cuite/shared';
 import { Waterfall, edgeRadius, reduceMotion } from './Island.tsx';
-import { makeStone } from '../textures.ts';
+import { makeSand, makeStone } from '../textures.ts';
 
 /**
  * Passages d'un étage à l'autre : chaque montée a son style. Deux cases
  * d'escalier sont posées hors de la falaise, à un et deux tiers de la hauteur,
  * puis une vraie case au bord de la terrasse du haut.
  *
- * 1. Plage → jungle : escalier de pierre moussue, à côté d'une cascade.
+ * 1. Plage → jungle : château de sable géant (tours moulées au seau, drapeaux, pelle et seau).
  * 2. Jungle → ruines : grand escalier de temple, colonnes et braseros.
  * 3. Ruines → volcan : cailloux dans une coulée de lave qui tombe du haut.
  * 4. Volcan → sommet : échafaudage de bois, demi-marches et cordes.
  */
-export type PassageStyle = 'cascade' | 'temple' | 'lave' | 'bois';
-const STYLES: PassageStyle[] = ['cascade', 'temple', 'lave', 'bois'];
+export type PassageStyle = 'sable' | 'temple' | 'lave' | 'bois';
+const STYLES: PassageStyle[] = ['sable', 'temple', 'lave', 'bois'];
 
 const deg = (d: number) => (d * Math.PI) / 180;
 const thetaOf = (p: readonly number[]) => ((Math.atan2(p[0]!, p[2]!) * 180) / Math.PI + 360) % 360;
@@ -30,7 +30,7 @@ export const FLIGHTS: Flight[] = (() => {
     if (t.deck !== 'escalier' || BOARD.tiles[t.prev[0]!]!.deck === 'escalier') continue;
     const b = BOARD.tiles[t.next[0]!]!;
     const k = TIERS.findIndex((x) => x.zone === t.zone) + 1;
-    out.push({ style: STYLES[out.length] ?? 'cascade', low: BOARD.tiles[t.prev[0]!]!, steps: [t, b], high: BOARD.tiles[b.next[0]!]!, k });
+    out.push({ style: STYLES[out.length] ?? 'sable', low: BOARD.tiles[t.prev[0]!]!, steps: [t, b], high: BOARD.tiles[b.next[0]!]!, k });
   }
   return out;
 })();
@@ -103,7 +103,96 @@ export function StairPillarMat({ style }: { style: PassageStyle }) {
   if (style === 'lave') return <meshStandardMaterial color="#3b302c" roughness={1} flatShading />;
   if (style === 'bois') return <meshStandardMaterial color="#8a5a2b" roughness={0.9} />;
   if (style === 'temple') return <meshStandardMaterial map={stone()} color="#efe3c4" roughness={0.95} />;
-  return <meshStandardMaterial map={stone()} color="#b9d6a4" roughness={0.95} />;
+  if (style === 'sable') return <meshStandardMaterial map={sand()} color={SAND} roughness={1} />;
+  return <meshStandardMaterial map={stone()} color="#efe3c4" roughness={0.95} />;
+}
+
+let sandTex: THREE.Texture | null = null;
+const sand = () => (sandTex ??= (() => { const t = makeSand(); t.repeat.set(1, 1); return t; })());
+const SAND = '#f0cf86';
+
+/**
+ * Tour de château de sable sous une case : des seaux de sable démoulés empilés
+ * (chacun plus large en bas), des créneaux sous la case et un petit drapeau.
+ */
+export function SandTower({ height, flag }: { height: number; flag: string }) {
+  const n = Math.max(1, Math.round(height / 1.1));
+  const h = height / n;
+  return (
+    <group>
+      {Array.from({ length: n }, (_, i) => {
+        const w = 1.0 + (n - 1 - i) * 0.12;
+        return (
+          <group key={i} position={[0, -height + h * (i + 0.5), 0]}>
+            <mesh castShadow receiveShadow>
+              <cylinderGeometry args={[w * 0.86, w * 1.04, h, 14]} />
+              <meshStandardMaterial map={sand()} color={SAND} roughness={1} />
+            </mesh>
+            {/* Bourrelet du bord du seau. */}
+            <mesh position={[0, h / 2 - 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[w * 0.87, 0.06, 6, 18]} />
+              <meshStandardMaterial map={sand()} color="#e4bd6c" roughness={1} />
+            </mesh>
+          </group>
+        );
+      })}
+      {/* Créneaux tout autour, sous le bord de la case. */}
+      {Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * Math.PI * 2;
+        return (
+          <mesh key={`c${i}`} position={[Math.sin(a) * 1.02, -0.02, Math.cos(a) * 1.02]} rotation={[0, a, 0]} castShadow>
+            <boxGeometry args={[0.32, 0.36, 0.22]} />
+            <meshStandardMaterial map={sand()} color={SAND} roughness={1} />
+          </mesh>
+        );
+      })}
+      <group position={[0.75, 0, -0.75]}>
+        <mesh position={[0, 0.7, 0]}><cylinderGeometry args={[0.025, 0.025, 1.4, 5]} /><meshStandardMaterial color="#8a6a44" /></mesh>
+        <mesh position={[0.22, 1.22, 0]}><planeGeometry args={[0.44, 0.3]} /><meshStandardMaterial color={flag} side={THREE.DoubleSide} /></mesh>
+      </group>
+    </group>
+  );
+}
+
+/** Pelle et seau de plage géants plantés à côté du château. */
+function BeachToys({ spade, bucket }: { spade: P3 | null; bucket: P3 | null }) {
+  return (
+    <>
+      {spade && (
+        <group position={spade} rotation={[0.15, spade[0], -0.18]}>
+          <mesh position={[0, 1.4, 0]} castShadow><cylinderGeometry args={[0.08, 0.08, 2.2, 8]} /><meshStandardMaterial color="#ffd23f" /></mesh>
+          <mesh position={[0, 2.55, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.09, 0.09, 0.55, 8]} /><meshStandardMaterial color="#ffd23f" /></mesh>
+          <mesh position={[0, 0.2, 0]} castShadow><boxGeometry args={[0.75, 0.9, 0.08]} /><meshStandardMaterial color="#1fa4e0" /></mesh>
+        </group>
+      )}
+      {bucket && (
+        <group position={bucket}>
+          <mesh position={[0, 0.45, 0]} castShadow receiveShadow><cylinderGeometry args={[0.7, 0.52, 0.9, 16, 1, true]} /><meshStandardMaterial color="#ff4d6d" side={THREE.DoubleSide} /></mesh>
+          <mesh position={[0, 0.02, 0]}><cylinderGeometry args={[0.52, 0.52, 0.04, 16]} /><meshStandardMaterial color="#e23b5a" /></mesh>
+          <mesh position={[0, 0.85, 0]}><cylinderGeometry args={[0.66, 0.66, 0.04, 16]} /><meshStandardMaterial map={sand()} color={SAND} /></mesh>
+          <mesh position={[0, 0.9, 0]} rotation={[0, 0, 0]}><torusGeometry args={[0.66, 0.035, 6, 20, Math.PI]} /><meshStandardMaterial color="#ffd23f" /></mesh>
+        </group>
+      )}
+    </>
+  );
+}
+
+/** Coquillages et étoiles de mer au pied du château. */
+function Shells({ around }: { around: P3[] }) {
+  return (
+    <>
+      {around.flatMap((p, i) => [0, 1, 2].map((j) => {
+        const a = i * 2.1 + j * 2.4;
+        const r = 1.35 + (j % 2) * 0.3;
+        return (
+          <mesh key={`${i}-${j}`} position={[p[0] + Math.sin(a) * r, p[1] + 0.06, p[2] + Math.cos(a) * r]} rotation={[-Math.PI / 2, 0, a]} scale={[1, 1, 0.5]}>
+            <circleGeometry args={[0.16, j === 1 ? 5 : 9]} />
+            <meshStandardMaterial color={j === 1 ? '#ff8a65' : '#fff3e0'} side={THREE.DoubleSide} />
+          </mesh>
+        );
+      }))}
+    </>
+  );
 }
 
 /** Demi-marche de l'échafaudage : une planche sur deux poteaux. */
@@ -231,6 +320,11 @@ export function Passages() {
     const r = Math.hypot(f.steps[0].pos[0], f.steps[0].pos[2]);
     return [f, [spotNear(f, th0 - 5, -1, r), spotNear(f, th1 + 5, 1, r)].filter((p): p is P3 => !!p)] as const;
   })), []);
+  const beach = useMemo(() => new Map(FLIGHTS.filter((f) => f.style === 'sable').map((f) => {
+    const th1 = thetaOf(f.steps[1].pos);
+    const r = Math.hypot(f.steps[1].pos[0], f.steps[1].pos[2]);
+    return [f, [spotNear(f, th1 + 7, 1, r + 0.9), spotNear(f, th1 + 13, 1, r + 0.4)] as [P3 | null, P3 | null]] as const;
+  })), []);
   return (
     <group>
       {FLIGHTS.map((f, i) => {
@@ -238,8 +332,12 @@ export function Passages() {
         const th0 = thetaOf(f.steps[0].pos);
         return (
           <group key={i}>
-            {f.style === 'cascade' && (
-              <Waterfall theta={th0 - 7} r={edgeRadius(f.k, th0 - 7) + 0.6} from={TIERS[f.k]!.y + 0.05} to={ground + 0.05} width={2.2} />
+            {f.style === 'sable' && (
+              <>
+                <Waterfall theta={th0 - 7} r={edgeRadius(f.k, th0 - 7) + 0.6} from={TIERS[f.k]!.y + 0.05} to={ground + 0.05} width={2.2} />
+                <BeachToys spade={beach.get(f)![0]} bucket={beach.get(f)![1]} />
+                <Shells around={f.steps.map((t) => [t.pos[0], ground, t.pos[2]] as P3)} />
+              </>
             )}
             {f.style === 'temple' && temple.get(f)!.map((p, j) => <Column key={j} p={p} />)}
             {f.style === 'lave' && <LavaFlow f={f} />}

@@ -5,7 +5,7 @@ import { BOARD, TIERS, type Tile, type TileKind } from '@wii-cuite/shared';
 import { makePlanks, makeTileSide, makeTileTop } from './boardTextures.ts';
 import { makeStone } from '../textures.ts';
 import { reduceMotion } from './Island.tsx';
-import { STAIR_STYLE, StairPillarMat } from './Passages.tsx';
+import { STAIR_STYLE, SandTower, StairPillarMat } from './Passages.tsx';
 
 export const TILE_R = 0.9;
 const TILE_H = 0.5;
@@ -35,7 +35,12 @@ function TileMesh({ tile, top, side }: { tile: Tile; top: THREE.Material; side: 
           <StairPillarMat style="lave" />
         </mesh>
       )}
-      {tile.deck === 'escalier' && STAIR_STYLE.get(tile.id) !== 'lave' && (
+      {tile.deck === 'escalier' && STAIR_STYLE.get(tile.id) === 'sable' && (
+        <group position={[0, -TILE_H, 0]} rotation={[0, Math.atan2(x, z), 0]}>
+          <SandTower height={y - TILE_H - below} flag={tile.id % 2 ? '#ff4d6d' : '#2e7de1'} />
+        </group>
+      )}
+      {tile.deck === 'escalier' && STAIR_STYLE.get(tile.id) !== 'lave' && STAIR_STYLE.get(tile.id) !== 'sable' && (
         // Pilier sous la case : rond pour la pierre, poteau carré pour l'échafaudage de bois.
         <mesh position={[0, (below - y) / 2 - TILE_H / 2, 0]} rotation={[0, Math.atan2(x, z), 0]} castShadow receiveShadow>
           {STAIR_STYLE.has(tile.id) && STAIR_STYLE.get(tile.id) !== 'bois' ? <cylinderGeometry args={[0.95, 1.0, y - below, 28]} /> : <boxGeometry args={[1.9, y - below, 1.9]} />}
