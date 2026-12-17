@@ -9,6 +9,10 @@ import type { QuizEntry } from './quizKit.ts';
 import { QUIZ_A } from './quizA.ts';
 import { QUIZ_B } from './quizB.ts';
 import { QUIZ_C } from './quizC.ts';
+import { QUIZ_FUN } from './quizFun.ts';
 
 export type { QuizCat, QuizEntry } from './quizKit.ts';
-export const QUIZ_BANK: readonly QuizEntry[] = [...QUIZ_A, ...QUIZ_B, ...QUIZ_C];
+export const QUIZ_BANK: readonly QuizEntry[] = [...QUIZ_A, ...QUIZ_B, ...QUIZ_C, ...QUIZ_FUN];
+/** Questions simples et drôles, jouées en priorité ; les questions faciles classiques complètent. */
+export const QUIZ_FUN_BANK: readonly QuizEntry[] = QUIZ_FUN;
+export const QUIZ_EASY_BANK: readonly QuizEntry[] = [...QUIZ_A, ...QUIZ_B, ...QUIZ_C].filter((q) => q.level === 1);

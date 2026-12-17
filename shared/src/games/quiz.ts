@@ -12,7 +12,7 @@
  * Équipes : chacun répond ; score d'équipe = moyenne des scores cumulés de
  * ses membres. Les attributions restent individuelles.
  */
-import { QUIZ_BANK, type QuizCat } from '../content/banks/quiz.ts';
+import { QUIZ_EASY_BANK, QUIZ_FUN_BANK, type QuizCat } from '../content/banks/quiz.ts';
 import { drawFresh, fail, shuffle, type GameDef, type GameIO } from './framework.ts';
 
 export const QUIZ_ANSWER_MS = 20_000;
@@ -84,7 +84,11 @@ export const QUIZ: GameDef<QuizState> = {
   ],
   min: 2, max: 6, teamable: true,
   start(players, teams, io) {
-    const picked = drawFresh(QUIZ_BANK, io.opts.quizQuestions, io.seen('quiz'), io.rng);
+    // Simple et drôle d'abord ; les questions faciles classiques ne complètent que si la banque drôle est épuisée.
+    const seen = io.seen('quiz');
+    const funLeft = QUIZ_FUN_BANK.filter((x) => !seen.includes(x.id)).length;
+    const bank = funLeft >= io.opts.quizQuestions ? QUIZ_FUN_BANK : [...QUIZ_FUN_BANK, ...QUIZ_EASY_BANK];
+    const picked = drawFresh(bank, io.opts.quizQuestions, seen, io.rng);
     const questions = picked.map((x) => {
       const order = shuffle([0, 1, 2, 3], io.rng);
       const all = [x.a, ...x.wrong];
