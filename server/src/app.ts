@@ -220,6 +220,13 @@ export function createApp(opts: AppOptions) {
       return { label };
     });
 
+    on('host:abortGame', (p) => {
+      const { actionId } = schemas.hostAbortGame.parse(p);
+      const room = hostRoom(s);
+      room.abortGame(actionId);
+      broadcast(room);
+    });
+
     on('host:demo', (p) => {
       const { actionId, land } = schemas.hostDemo.parse(p);
       const room = hostRoom(s);

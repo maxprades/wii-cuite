@@ -88,6 +88,22 @@ describe('bots du salon', () => {
     if (game !== 'tribunal' && game !== 'nonante') expect(t.acts.some((k) => k.startsWith('g:'))).toBe(true);
   });
 
+  it.each(['select', 'play'])('le Mac peut arrêter tout le mini-jeu (%s) et revenir au plateau', (when) => {
+    const t = withBots(31);
+    t.room.start('start-0001');
+    for (let i = 0; i < 200 && t.room.board?.step !== 'roll'; i++) t.step();
+    t.room.demoLand('demo-0001', 'minijeu', 'quiz');
+    const turn = t.room.board!.turn;
+    for (let i = 0; i < 50 && when === 'play' && t.room.board!.game!.phase !== 'play'; i++) t.step();
+    expect(t.room.board!.game!.phase).toBe(when);
+    expect(() => t.room.publicView()).not.toThrow();
+    t.room.abortGame('abort-0001');
+    t.room.abortGame('abort-0001');
+    expect(t.room.board!.step).not.toBe('minigame');
+    expect(t.room.board!.turn).toBe(turn + 1);
+    expect(() => t.room.abortGame('abort-0002')).toThrow(/Aucun mini-jeu/);
+  });
+
   it('l’Imposteur reste réservé aux humains (il en faut 3)', () => {
     const t = withBots(5);
     t.room.start('start-0001');

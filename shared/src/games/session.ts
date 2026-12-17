@@ -228,6 +228,22 @@ export function gameSkip(s: GameHost, now: number, rng: Dice, out: BoardOut): bo
   return true;
 }
 
+/**
+ * Arrêt total du mini-jeu (bouton de l'hôte) : les distributions en attente
+ * sont abandonnées, les fiches déjà créées restent, et on revient au plateau.
+ */
+export function gameAbort(s: GameHost, now: number): boolean {
+  const g = s.game;
+  if (!g) return false;
+  g.gives = [];
+  g.giveSinceAt = null;
+  if (g.phase !== 'play' && g.phase !== 'end') g.state = null;
+  g.phase = 'end';
+  g.deadline = now;
+  s.deadline = now;
+  return true;
+}
+
 /** Projection publique de la session (aucun secret). */
 export function gamePublic(g: GameSlot | null) {
   if (!g) return null;
@@ -236,12 +252,12 @@ export function gamePublic(g: GameSlot | null) {
     id: g.id, phase: g.phase, pool: g.pool, mode: g.mode, teams: g.teams, deadline: g.deadline, seenBefore: g.seenBefore,
     title: def.title, universe: def.universe, rules: def.rules,
     gives: g.gives.map(({ id, giver, amount, reason, untilAt }) => ({ id, giver, amount, reason, untilAt })),
-    view: g.phase === 'play' || g.phase === 'end' ? def.pub(g.state) : null,
+    view: (g.phase === 'play' || g.phase === 'end') && g.state != null ? def.pub(g.state) : null,
   };
 }
 export type PublicGame = ReturnType<typeof gamePublic>;
 
 export function gamePrivate(g: GameSlot | null, playerId: string): unknown {
-  if (!g || (g.phase !== 'play' && g.phase !== 'end')) return null;
+  if (!g || (g.phase !== 'play' && g.phase !== 'end') || g.state == null) return null;
   return GAMES[g.id]!.priv(g.state, playerId);
 }

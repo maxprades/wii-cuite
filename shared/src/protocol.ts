@@ -56,6 +56,8 @@ export const schemas = {
   hostPause: z.object({ actionId: actionIdSchema, paused: z.boolean() }),
   /** `target` = étape visée telle que le Mac la voit : un second appui sur une étape déjà passée est refusé. */
   hostSkip: z.object({ actionId: actionIdSchema, target: z.string().min(1).max(120) }),
+  /** Arrêt total du mini-jeu en cours. */
+  hostAbortGame: z.object({ actionId: actionIdSchema }),
   hostDemo: z.object({
     actionId: actionIdSchema,
     /** Démonstration d'une case : le joueur actif est posé dessus (WII_DEMO=1). */
@@ -203,6 +205,7 @@ export interface ClientToServer {
   'host:settings': (p: unknown, ack: (r: Ack) => void) => void;
   'host:pause': (p: unknown, ack: (r: Ack) => void) => void;
   'host:skip': (p: unknown, ack: (r: Ack<{ label: string }>) => void) => void;
+  'host:abortGame': (p: unknown, ack: (r: Ack) => void) => void;
   'host:demo': (p: unknown, ack: (r: Ack) => void) => void;
   'player:sheet': (p: unknown, ack: (r: Ack<{ status: string }>) => void) => void;
   'room:peek': (p: unknown, ack: (r: Ack<{ phase: Phase; takenAvatars: string[]; count: number; full: boolean }>) => void) => void;

@@ -15,7 +15,7 @@ import {
   type BoardOut, type Dice, type Effect, type EffectAct, type EffectSecret,
 } from './effects.ts';
 import type { MysteryHidden } from './mysteries.ts';
-import { gameAct, gameSkip, gameTick, startGameSlot, type GameAct, type GameSlot } from '../games/session.ts';
+import { gameAbort, gameAct, gameSkip, gameTick, startGameSlot, type GameAct, type GameSlot } from '../games/session.ts';
 import { shiftTimes, type GameId } from '../games/framework.ts';
 
 export type BoardStep = 'intro' | 'roll' | 'move' | 'fork' | 'landed' | 'effect' | 'minigame' | 'victory';
@@ -274,6 +274,12 @@ export function boardGameAct(s: BoardState, playerId: string, turn: number, act:
   if (s.step !== 'minigame' || !s.game) throw new BoardError('Aucun mini-jeu en cours.');
   if (!s.order.includes(playerId)) throw new BoardError('Tu ne participes pas.');
   try { gameAct(s, playerId, act, now, rng, out); } catch (e) { throw new BoardError((e as Error).message); }
+}
+
+/** Arrêt total du mini-jeu en cours : retour direct au plateau. */
+export function boardGameAbort(s: BoardState, now: number): boolean {
+  if (s.step !== 'minigame' || !s.game) return false;
+  return gameAbort(s, now);
 }
 
 /** Passer dans le mini-jeu en cours. */
