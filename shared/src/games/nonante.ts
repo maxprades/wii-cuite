@@ -2,15 +2,16 @@
  * Le 99 (section 8.1) — Centrale de calcul en surchauffe.
  *
  * 2 humains : 1 bot ajouté (3 participants) ; dès 3 humains, aucun bot.
- * Paquet de 52 (joker en option), 3 cartes en main (option 2), total à 0.
+ * Paquet de 52 (joker en option), 2 cartes en main (option 3), total à 0.
  * As +1 ou +11 · 2 à 10 : valeur · Valet −10 · Dame : 0 et inverse le sens ·
  * Roi : total = 70 · Joker : +1 à +9 au choix. Le total ne dépasse jamais 99 :
  * sans coup légal (ou sur un coup illégal confirmé), le joueur perd.
  * Pénalité = valeur nominale la plus faible de la main avant repioche
  * (As 1, chiffres leur valeur, figures 10, joker 1). Fin au premier humain
  * perdant ; un bot perdant est éliminé et la partie continue.
- * Total changé qui tombe sur une dizaine de 10 à 90 : son auteur distribue
- * le chiffre des dizaines ; 99 pile : « Ultime », 2 à distribuer.
+ * Total qui tombe pile sur une dizaine X0 (10 à 90) : son auteur distribue X ;
+ * total qui dépasse une dizaine X0 sans s'y arrêter : son auteur boit X
+ * (de 18 à 23 : il boit 2) ; 99 pile : cul sec pour son auteur.
  */
 import { fail, isBot, shuffle, type GameDef, type GameIO } from './framework.ts';
 
@@ -21,7 +22,15 @@ const TURN_MS = 45_000;
 const SHOW_MS = 1500;
 const BOT_MS = 1800;
 const LOST_MS = 6000;
-export const ULTIME_AMOUNT = 2;
+/** Cul sec : compté comme le plafond d'une fiche. */
+export const CUL_SEC_AMOUNT = 10;
+
+/** Dizaine franchie vers le haut sans s'y arrêter (0 sinon). 99 pile est un cul sec, pas une dizaine franchie. */
+export function crossedTens(from: number, to: number): number {
+  if (to <= from || to === 99 || to % 10 === 0) return 0;
+  const t = Math.floor(to / 10);
+  return t > Math.floor(from / 10) ? t : 0;
+}
 
 export function penaltyValue(c: Card99): number {
   if (c.rank === JOKER || c.rank === 14) return 1;
@@ -57,7 +66,7 @@ export interface NonanteState {
   idx: number;
   phase: 'play' | 'show' | 'lost' | 'done';
   deadline: number | null;
-  last: { by: string; card: Card99; choice?: number; from: number; to: number; tens: number | null; ultime: boolean; auto: boolean } | null;
+  last: { by: string; card: Card99; choice?: number; from: number; to: number; tens: number | null; drink: number | null; ultime: boolean; auto: boolean } | null;
   loser: { id: string; penalty: number; hand: Card99[]; illegal: boolean } | null;
   botOut: string[];
 }
@@ -114,10 +123,14 @@ function play(s: NonanteState, io: GameIO, id: string, cardId: string, choice: n
   const changed = to !== from;
   const tens = changed && to! >= 10 && to! <= 90 && to! % 10 === 0 ? to! / 10 : null;
   const ultime = changed && to === 99;
-  s.last = { by: id, card, choice, from, to: to!, tens, ultime, auto };
+  // Le bot propre au 99 ne boit pas (les bots du salon, si : ils sont dans « humans »).
+  const drinker = s.humans.includes(id);
+  const drink = crossedTens(from, to!) || null;
+  s.last = { by: id, card, choice, from, to: to!, tens, drink, ultime, auto };
   s.loser = null;
   if (tens) io.give(`t${s.discard.length}`, id, tens, `Le 99 : total pile à ${to}`);
-  if (ultime) io.give(`u${s.discard.length}`, id, ULTIME_AMOUNT, 'Le 99 : ULTIME, 99 pile !');
+  if (drink && drinker) io.award(`d${s.discard.length}`, [{ playerId: id, points: drink, reason: `Le 99 : ${from} → ${to}, dizaine ${drink * 10} dépassée` }]);
+  if (ultime && drinker) io.award(`u${s.discard.length}`, [{ playerId: id, points: CUL_SEC_AMOUNT, reason: 'Le 99 : 99 pile, CUL SEC !' }]);
   const c = draw(s, io);
   if (c) hand.push(c);
   s.phase = 'show';
@@ -144,7 +157,8 @@ export const NONANTE: GameDef<NonanteState> = {
   rules: [
     'Pose une carte : As +1/+11, Valet −10, Dame inverse le sens, Roi met à 70.',
     'Le total ne doit jamais dépasser 99. Sans sortie, tu perds : ta carte la plus faible pour toi.',
-    'Total pile sur une dizaine : tu distribues ses dizaines (30 → 3). 99 pile : tu distribues 2.',
+    'Total pile sur une dizaine : tu distribues (30 → 3). Tu dépasses une dizaine : tu bois (de 18 à 23 → 2).',
+    '99 pile : cul sec !',
   ],
   min: 2, max: 6,
   start(humans, _teams, io) {

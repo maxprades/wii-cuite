@@ -14,7 +14,7 @@ const fewest = (taken: Record<string, number>) => Object.fromEntries(Object.entr
 
 interface NonView {
   phase: 'play' | 'show' | 'lost' | 'done'; deadline: number | null; total: number; dir: number; players: string[]; alive: string[];
-  current: string | null; last: { by: string; card: Card; choice?: number; from: number; to: number; tens: number | null; ultime: boolean; auto: boolean } | null;
+  current: string | null; last: { by: string; card: Card; choice?: number; from: number; to: number; tens: number | null; drink?: number | null; ultime: boolean; auto: boolean } | null;
   loser: { id: string; penalty: number; hand: Card[]; illegal: boolean } | null; botOut: string[]; handSizes: Record<string, number>; deckLeft: number;
 }
 
@@ -27,14 +27,14 @@ function NonView({ room, view, now }: TvGameProps) {
         <small>Total</small>
         <b>{v.total}</b>
         <span className="gs-dir">{v.dir === 1 ? '↻' : '↺'}</span>
-        {v.last?.ultime && <div className="gs-ultime">ULTIME !</div>}
+        {v.last?.ultime && <div className="gs-ultime">CUL SEC !</div>}
       </div>
       <div className="panel gs-side">
         {v.current && <div className="gs-qhead"><span className="gs-kicker">Au tour de {nameOf(room, v.current)}</span><GameTimer now={now} until={v.deadline} total={v.current.startsWith('bot:') ? 1800 : 45_000} /></div>}
         {v.last && (
           <div className="gs-last">
             <PlayingCardView card={v.last.card} size={84} />
-            <span>{nameOf(room, v.last.by)}{v.last.auto ? ' (absent)' : ''} : {v.last.from} → <b>{v.last.to}</b>{v.last.card.rank === 12 ? ' · sens inversé' : ''}{v.last.tens ? ` · dizaine : distribue ${v.last.tens}` : ''}{v.last.ultime ? ' · distribue 2' : ''}</span>
+            <span>{nameOf(room, v.last.by)}{v.last.auto ? ' (absent)' : ''} : {v.last.from} → <b>{v.last.to}</b>{v.last.card.rank === 12 ? ' · sens inversé' : ''}{v.last.tens ? ` · pile sur la dizaine : distribue ${v.last.tens}` : ''}{v.last.drink ? ` · dizaine dépassée : boit ${v.last.drink}` : ''}{v.last.ultime ? ' · 99 pile : cul sec !' : ''}</span>
           </div>
         )}
         {v.loser && (
@@ -62,7 +62,8 @@ export const NONANTE_TV: TvGameDef = {
     return defaultCast(p, v.players).map((c) => {
       let anim: AvatarAnim = c.id === v.current ? 'surprise' : 'idle';
       if (v.loser?.id === c.id) anim = v.loser.id.startsWith('bot:') ? 'fall' : 'defeat';
-      else if (v.last?.by === c.id && (v.last.tens || v.last.ultime)) anim = 'joy';
+      else if (v.last?.by === c.id && v.last.tens) anim = 'joy';
+      else if (v.last?.by === c.id && (v.last.drink || v.last.ultime)) anim = 'defeat';
       if (!v.alive.includes(c.id) && v.loser?.id !== c.id) anim = 'fall';
       return { ...c, anim, highlight: c.id === v.current };
     });

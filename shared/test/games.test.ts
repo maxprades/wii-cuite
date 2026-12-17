@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GAMES, GAME_IDS, CARRE, PYRAMIDE, NONANTE, ROULETTE, JAMAIS, IMPOSTEUR, TRIBUNAL, PMU,
-  applyCard, penaltyValue, legalMoves, settleBets, isValidBet, validCombos, carreCardsNeeded, pyramidCards,
+  applyCard, crossedTens, penaltyValue, legalMoves, settleBets, isValidBet, validCombos, carreCardsNeeded, pyramidCards,
   JAMAIS_BANK, IMPOSTEUR_PAIRS, TRIBUNAL_PROMPTS, TRIBUNAL_ANSWERS, QUIZ_BANK, type GameDef,
 } from '../src/index.ts';
 import { harness } from './gameHarness.ts';
@@ -156,6 +156,23 @@ describe('Le 99', () => {
     const n = h.rec.gives.length;
     h.act('p1', { card: 'K2' });
     expect(h.rec.gives.length).toBe(n);
+  });
+  it('dizaine dépassée : on boit ses dizaines ; pile : on distribue ; 99 pile : cul sec', () => {
+    expect(crossedTens(18, 23)).toBe(2);
+    expect(crossedTens(18, 20)).toBe(0);
+    expect(crossedTens(21, 25)).toBe(0);
+    expect(crossedTens(88, 95)).toBe(9);
+    expect(crossedTens(91, 99)).toBe(0);
+    expect(crossedTens(35, 25)).toBe(0);
+    const h = harness(NONANTE, P(3));
+    expect(h.s.hands.p0!.length).toBe(2);
+    h.s.total = 18; h.s.hands.p0 = [{ id: 'five', rank: 5, suit: 0 }, ...h.s.hands.p0!.slice(1)];
+    h.act('p0', { card: 'five' });
+    expect(h.rec.awards.at(-1)).toMatchObject({ playerId: 'p0', points: 2 });
+    h.step();
+    h.s.total = 90; h.s.hands.p1 = [{ id: 'nine', rank: 9, suit: 0 }, ...h.s.hands.p1!.slice(1)];
+    h.act('p1', { card: 'nine' });
+    expect(h.rec.awards.at(-1)).toMatchObject({ playerId: 'p1', points: 10, reason: expect.stringMatching(/CUL SEC/) });
   });
   it('carte qui ferait dépasser = défaite, total inchangé', () => {
     const h = harness(NONANTE, P(3));

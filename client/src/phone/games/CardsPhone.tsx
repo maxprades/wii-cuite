@@ -108,7 +108,7 @@ export function CarrePhone({ room, me, view, priv, now, send }: PhoneGameProps) 
     </div>
   );
   const head = <div className="g-head"><b>{v.phase === 'memo' ? 'Mémorise !' : cell ? `Carte ${v.idx + 1}/${v.grid.length} · rangée ${cell.value}` : 'Le Carré'}</b>{['memo', 'announce', 'decide'].includes(v.phase) && <Countdown now={now} until={v.deadline} />}</div>;
-  if (v.phase === 'memo') return <div className="card">{head}{myHand}<p className="g-tip">Retiens bien tes quatre cartes et leur place : elles vont se retourner.</p></div>;
+  if (v.phase === 'memo') return <div className="card">{head}{myHand}<p className="g-tip">Retiens bien tes trois cartes et leur place : elles vont se retourner.</p></div>;
   const stamp = `c${v.idx}`;
   if (v.phase === 'announce' && !answered && cell?.card) {
     return (
