@@ -71,7 +71,7 @@ export function sanitizeGameOptions(o: Partial<GameOptions>): Partial<GameOption
 
 export const DEFAULT_GAME_OPTIONS: GameOptions = {
   enabled: [...GAME_IDS], pyramidRows: 6, carreSize: 4, teams: true, hand99: 2, joker99: false,
-  statements: 10, quizQuestions: 10, memoMs: 10_000, imposteurRounds: 3, pmuRaces: 3, rouletteSpins: 5, mysteryFreq: 'normal',
+  statements: 10, quizQuestions: 10, memoMs: 10_000, imposteurRounds: 3, pmuRaces: 3, rouletteSpins: 3, mysteryFreq: 'normal',
 };
 
 export const isBot = (id: string) => id.startsWith('bot:');
