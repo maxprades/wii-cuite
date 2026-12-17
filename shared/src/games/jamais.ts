@@ -8,7 +8,7 @@
  * reçoit 2. Groupe vide : rien, pas de relance. Un passage ne place dans
  * aucun groupe. Pas de vote accusatoire ni de pénalité de passage.
  */
-import { JAMAIS_BANK } from '../content/banks/jamais.ts';
+import { JAMAIS_BANK, JAMAIS_HARD_BANK } from '../content/banks/jamais.ts';
 import { drawFresh, fail, type GameDef, type GameIO } from './framework.ts';
 
 export const JAMAIS_AMOUNT = 2;
@@ -75,7 +75,11 @@ export const JAMAIS: GameDef<JamaisState> = {
   ],
   min: 2, max: 6,
   start(players, _teams, io) {
-    const items = drawFresh(JAMAIS_BANK, io.opts.statements, io.seen('jamais'), io.rng).map((x) => ({ id: x.id, text: x.text }));
+    // Banque hard d'abord ; la banque douce ne complète que si la hard est épuisée pour la soirée.
+    const seen = io.seen('jamais');
+    const hardLeft = JAMAIS_HARD_BANK.filter((x) => !seen.includes(x.id)).length;
+    const bank = hardLeft >= io.opts.statements ? JAMAIS_HARD_BANK : [...JAMAIS_HARD_BANK, ...JAMAIS_BANK];
+    const items = drawFresh(bank, io.opts.statements, seen, io.rng).map((x) => ({ id: x.id, text: x.text }));
     const s: JamaisState = { players, items, i: 0, phase: 'vote', deadline: null, votes: {}, target: null, wheel: [], slice: null };
     open(s, io);
     return s;
