@@ -1,6 +1,8 @@
 import { Canvas } from '@react-three/fiber';
 import { AVATARS } from '@wii-cuite/shared';
 import { Avatar3D, type AvatarAnim } from '../common/avatar3d/Avatar3D.tsx';
+import { Island } from '../tv/board/Island.tsx';
+import { Tiles } from '../tv/board/Tiles.tsx';
 
 /**
  * Atelier des personnages (outil de développement, /studio).
@@ -12,6 +14,25 @@ export default function Studio() {
   const q = new URLSearchParams(window.location.search);
   const anim = (q.get('anim') ?? 'idle') as AvatarAnim;
   const one = q.get('a');
+  const ile = q.get('ile');
+  if (ile) {
+    // /studio?ile=x,y,z[&look=x,y,z] : l'île seule, vue d'un point fixe (captures du décor).
+    const cam = ile.split(',').map(Number) as [number, number, number];
+    const look = (q.get('look') ?? '0,5,0').split(',').map(Number) as [number, number, number];
+    return (
+      <div style={{ width: '100vw', height: '100vh' }}>
+        <Canvas shadows dpr={1} camera={{ position: cam, fov: 45, far: 400 }} onCreated={({ camera, gl }) => { camera.lookAt(...look); (window as unknown as { __gl: unknown }).__gl = gl; }}>
+          <color attach="background" args={['#86d3fb']} />
+          <fog attach="fog" args={['#bfe9ff', 70, 170]} />
+          <hemisphereLight args={['#e4f6ff', '#d9b46a', 0.95]} />
+          <directionalLight position={[30, 45, 25]} intensity={2.2} color="#fff3d6" castShadow shadow-mapSize={[2048, 2048]}
+            shadow-camera-left={-34} shadow-camera-right={34} shadow-camera-top={34} shadow-camera-bottom={-34} shadow-camera-far={140} shadow-bias={-0.0004} shadow-normalBias={0.06} />
+          <Island />
+          <Tiles fork={null} />
+        </Canvas>
+      </div>
+    );
+  }
   if (one) {
     return (
       <div style={{ width: 256, height: 256 }} id="thumb">

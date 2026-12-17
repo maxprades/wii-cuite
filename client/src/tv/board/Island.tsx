@@ -5,6 +5,7 @@ import { BOARD, TIERS } from '@wii-cuite/shared';
 import { groundTextures, makeWater } from './boardTextures.ts';
 import { makeBark } from '../textures.ts';
 import { onPrefs, prefs } from '../../common/prefs.ts';
+import { Props } from './Props.tsx';
 
 /** Animations réduites (préférence système ou réglage du Mac) : liaison vivante, relue à chaque image. */
 export let reduceMotion = prefs.reduceMotion;
@@ -20,7 +21,7 @@ const _seg = new THREE.Vector3();
 const _rel = new THREE.Vector3();
 
 /** Fondu d'un élément de décor (centre approximatif x, y + mid, z) qui cache le point regardé. */
-function useOccluderFade(ref: React.RefObject<THREE.Group | null>, x: number, y: number, z: number, mid: number, radius: number) {
+export function useOccluderFade(ref: React.RefObject<THREE.Group | null>, x: number, y: number, z: number, mid: number, radius: number) {
   const alpha = useRef(1);
   useFrame(({ camera }, dt) => {
     const g = ref.current;
@@ -55,9 +56,9 @@ const VISUAL_R = [27, 20.5, 14.6, 9.8, 4.4];
 const BEVEL = 0.5;
 const deg = (d: number) => (d * Math.PI) / 180;
 export const toXZ = (theta: number, r: number) => [r * Math.sin(deg(theta)), r * Math.cos(deg(theta))] as const;
-const thetaOf = (x: number, z: number) => ((Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
+export const thetaOf = (x: number, z: number) => ((Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
 
-function edgeRadius(k: number, thetaDeg: number) {
+export function edgeRadius(k: number, thetaDeg: number) {
   const a = deg(thetaDeg);
   const amp = k === 0 ? 1 : 0.8;
   return VISUAL_R[k]! * (1 + amp * (0.012 * Math.sin(3 * a + k * 1.7) + 0.008 * Math.sin(5 * a + k * 0.9) + 0.004 * Math.sin(11 * a + k)));
@@ -181,13 +182,13 @@ function River({ theta, r0, r1, y, width }: { theta: number; r0: number; r1: num
 
 // ─── Décors ──────────────────────────────────────────────────────────────
 
-function rand(seed: number) {
+export function rand(seed: number) {
   let s = seed;
   return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 }
 
 const tilesXZ = BOARD.tiles.map((t) => [t.pos[0], t.pos[1], t.pos[2]] as const);
-function freeSpot(x: number, z: number, y: number, clear: number) {
+export function freeSpot(x: number, z: number, y: number, clear: number) {
   for (const [tx, ty, tz] of tilesXZ) if (Math.abs(ty - y) < 3.2 && Math.hypot(tx - x, tz - z) < clear) return false;
   const th = thetaOf(x, z), r = Math.hypot(x, z);
   if (Math.abs(th - RIVER.theta) < 8) return false;
@@ -210,7 +211,7 @@ function scatter(seed: number, count: number, k: number, rMin: number, rMax: num
   return out;
 }
 
-function Palm({ x, y, z, s, rot, bark }: { x: number; y: number; z: number; s: number; rot: number; bark: THREE.Texture }) {
+export function Palm({ x, y, z, s, rot, bark }: { x: number; y: number; z: number; s: number; rot: number; bark: THREE.Texture }) {
   const ref = useRef<THREE.Group>(null);
   const outer = useRef<THREE.Group>(null);
   useOccluderFade(outer, x, y, z, 3 * s, 2.6 * s);
@@ -368,19 +369,22 @@ function Summit() {
   );
 }
 
+/** Décor de base (positions fixes, partagées avec les accessoires pour éviter les chevauchements). */
+export const DECOR = {
+  palms: scatter(101, 16, 0, 21.5, 26.2, 2.4),
+  junglePalms: scatter(103, 8, 1, 15.8, 19.8, 2.4),
+  trees: scatter(107, 34, 1, 15.6, 20, 2.0),
+  bushes: scatter(109, 18, 1, 15.4, 20.2, 1.6),
+  beachRocks: scatter(113, 8, 0, 21, 26.5, 1.6),
+  columns: scatter(127, 14, 2, 10.6, 14.0, 2.0),
+  ruinBushes: scatter(131, 10, 2, 10.4, 14.2, 1.5),
+  volcRocks: scatter(137, 12, 3, 5.4, 9.4, 1.6),
+};
+
 export function Island() {
   const tx = useMemo(groundTextures, []);
   const bark = useMemo(makeBark, []);
-  const decor = useMemo(() => ({
-    palms: scatter(101, 16, 0, 21.5, 26.2, 2.4),
-    junglePalms: scatter(103, 8, 1, 15.8, 19.8, 2.4),
-    trees: scatter(107, 34, 1, 15.6, 20, 2.0),
-    bushes: scatter(109, 18, 1, 15.4, 20.2, 1.6),
-    beachRocks: scatter(113, 8, 0, 21, 26.5, 1.6),
-    columns: scatter(127, 14, 2, 10.6, 14.0, 2.0),
-    ruinBushes: scatter(131, 10, 2, 10.4, 14.2, 1.5),
-    volcRocks: scatter(137, 12, 3, 5.4, 9.4, 1.6),
-  }), []);
+  const decor = DECOR;
 
   return (
     <group>
@@ -411,6 +415,7 @@ export function Island() {
       <Temple />
       <Crater />
       <Summit />
+      <Props bark={bark} />
     </group>
   );
 }
