@@ -10,6 +10,46 @@ import { onPrefs, prefs } from '../../common/prefs.ts';
 export let reduceMotion = prefs.reduceMotion;
 onPrefs(() => { reduceMotion = prefs.reduceMotion; });
 
+/**
+ * Décor qui masque les pions : la caméra indique ce qu'elle regarde (le joueur
+ * actif), et les arbres, palmiers et colonnes placés entre elle et ce point
+ * deviennent presque transparents.
+ */
+export const occlusion = { focus: new THREE.Vector3(), on: false };
+const _seg = new THREE.Vector3();
+const _rel = new THREE.Vector3();
+
+/** Fondu d'un élément de décor (centre approximatif x, y + mid, z) qui cache le point regardé. */
+function useOccluderFade(ref: React.RefObject<THREE.Group | null>, x: number, y: number, z: number, mid: number, radius: number) {
+  const alpha = useRef(1);
+  useFrame(({ camera }, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    let want = 1;
+    if (occlusion.on) {
+      // Distance du décor au segment caméra → point regardé (seulement s'il est devant ce point).
+      _seg.copy(occlusion.focus).sub(camera.position);
+      const len = _seg.length();
+      _rel.set(x, y + mid, z).sub(camera.position);
+      const tAlong = _rel.dot(_seg) / (len * len);
+      if (tAlong > 0 && tAlong < 1) {
+        const closest = _seg.multiplyScalar(tAlong);
+        if (_rel.distanceTo(closest) < radius) want = 0.18;
+      }
+    }
+    if (alpha.current === want) return;
+    const a = alpha.current + (want - alpha.current) * Math.min(1, dt * 8);
+    alpha.current = Math.abs(a - want) < 0.01 ? want : a;
+    g.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (!m || Array.isArray(m)) return;
+      m.transparent = alpha.current < 1;
+      m.opacity = alpha.current;
+      m.depthWrite = alpha.current >= 1;
+    });
+  });
+}
+
 /** Rayons visuels des terrasses (le graphe n'en dépend pas). */
 const VISUAL_R = [27, 20.5, 14.6, 9.8, 4.4];
 const BEVEL = 0.5;
@@ -172,10 +212,12 @@ function scatter(seed: number, count: number, k: number, rMin: number, rMax: num
 
 function Palm({ x, y, z, s, rot, bark }: { x: number; y: number; z: number; s: number; rot: number; bark: THREE.Texture }) {
   const ref = useRef<THREE.Group>(null);
+  const outer = useRef<THREE.Group>(null);
+  useOccluderFade(outer, x, y, z, 3 * s, 2.6 * s);
   const lean = (Math.sin(rot * 3) * 0.25);
   useFrame(({ clock }) => { if (ref.current && !reduceMotion) ref.current.rotation.z = lean + Math.sin(clock.getElapsedTime() * 0.8 + x) * 0.035; });
   return (
-    <group position={[x, y, z]} rotation={[0, rot, 0]} scale={s * 0.8}>
+    <group ref={outer} position={[x, y, z]} rotation={[0, rot, 0]} scale={s * 0.8}>
       <group ref={ref} rotation={[0, 0, lean]}>
         {Array.from({ length: 5 }, (_, i) => (
           <mesh key={i} position={[0, 0.55 + i * 1.0, 0]} castShadow>
@@ -200,8 +242,10 @@ function Palm({ x, y, z, s, rot, bark }: { x: number; y: number; z: number; s: n
 function Tree({ x, y, z, s, rot }: { x: number; y: number; z: number; s: number; rot: number }) {
   const tones = ['#2e9b3e', '#3cb44b', '#268236', '#4fc35a'];
   const c = tones[Math.floor(Math.abs(Math.sin(rot * 7)) * tones.length)]!;
+  const ref = useRef<THREE.Group>(null);
+  useOccluderFade(ref, x, y, z, 2.2 * s, 2.2 * s);
   return (
-    <group position={[x, y, z]} rotation={[0, rot, 0]} scale={s}>
+    <group ref={ref} position={[x, y, z]} rotation={[0, rot, 0]} scale={s}>
       <mesh position={[0, 0.9, 0]} castShadow><cylinderGeometry args={[0.22, 0.32, 1.8, 7]} /><meshStandardMaterial color="#7a5233" /></mesh>
       <mesh position={[0, 2.4, 0]} castShadow><sphereGeometry args={[1.25, 12, 9]} /><meshStandardMaterial color={c} flatShading /></mesh>
       <mesh position={[0.6, 2.0, 0.3]} castShadow><sphereGeometry args={[0.85, 10, 8]} /><meshStandardMaterial color={c} flatShading /></mesh>
@@ -222,8 +266,10 @@ function Bush({ x, y, z, s }: { x: number; y: number; z: number; s: number }) {
 
 function Column({ x, y, z, s, rot, broken }: { x: number; y: number; z: number; s: number; rot: number; broken: boolean }) {
   const h = broken ? 1.2 + s : 3.2;
+  const ref = useRef<THREE.Group>(null);
+  useOccluderFade(ref, x, y, z, h / 2, 1.6);
   return (
-    <group position={[x, y, z]} rotation={[0, rot, broken ? 0.08 : 0]}>
+    <group ref={ref} position={[x, y, z]} rotation={[0, rot, broken ? 0.08 : 0]}>
       <mesh position={[0, 0.2, 0]} castShadow receiveShadow><boxGeometry args={[1.2, 0.4, 1.2]} /><meshStandardMaterial color="#d8cdb4" roughness={1} /></mesh>
       <mesh position={[0, 0.4 + h / 2, 0]} castShadow><cylinderGeometry args={[0.42, 0.48, h, 10]} /><meshStandardMaterial color="#e3d8bf" roughness={1} flatShading /></mesh>
       {!broken && <mesh position={[0, 0.4 + h + 0.2, 0]} castShadow><boxGeometry args={[1.25, 0.4, 1.25]} /><meshStandardMaterial color="#d8cdb4" /></mesh>}
