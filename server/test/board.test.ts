@@ -45,6 +45,8 @@ describe('plateau côté serveur', () => {
     const F1 = BOARD.forks[0]!;
     // A fait 6 (case 6), B fait 1, puis A fait 4 : arrêt à la bifurcation (case 8) avec 2 déplacements restants.
     const { room, a, b, flush } = onBoard([6, 1, 4]);
+    // Pas de case mystère sur le trajet : leur tirage dépend du nombre de cases ordinaires de la carte.
+    room.board!.hidden = { spots: [], recent: [] };
     room.boardRoll(a, 'roll-a-001', 1);
     flush();
     room.boardRoll(b, 'roll-b-001', 2);
