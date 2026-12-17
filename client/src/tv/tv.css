@@ -82,6 +82,7 @@
 .gc-btn:disabled { opacity: .5; cursor: not-allowed; }
 .gc-btn[aria-pressed="true"] { background: var(--q-green); }
 .gc-btn.demo { background: rgba(232,69,60,.75); }
+.gc-btn.danger { background: #d63031; }
 .gc-msg { position: absolute; left: 0; bottom: 100%; margin-bottom: .5em; background: #fff; border-radius: .8em; padding: .3em .8em; font-weight: 800; white-space: nowrap; box-shadow: 0 .2em .6em rgba(0,0,0,.2); }
 
 .pause-veil { position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; background: rgba(15,40,70,.28); pointer-events: none; }

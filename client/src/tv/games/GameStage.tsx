@@ -1,4 +1,4 @@
-import { useEffect, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useMemo, type ComponentType, type ReactNode } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import type { GameId, PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../../common/AvatarThumb.tsx';
@@ -49,7 +49,8 @@ export function defaultCast(p: TvGameProps, participants?: string[]): Cast[] {
  */
 export default function GameStage({ room }: { room: PublicRoom }) {
   const game = room.board!.game!;
-  const offset = room.serverNow - Date.now();
+  // Décalage figé à la réception de l'état (sinon l'heure affichée resterait bloquée entre deux messages).
+  const offset = useMemo(() => room.serverNow - Date.now(), [room.serverNow]);
   const now = useServerNow(offset, room.pause.frozenAt, 100);
   const def = TV_GAMES[game.id];
   const meta = GAME_META[game.id];

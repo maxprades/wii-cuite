@@ -71,7 +71,7 @@ export function SettingsPanel({ room, onClose }: { room: PublicRoom; onClose: ()
             <h3>Carré : {g.carreSize} × {g.carreSize}</h3>
             <input type="range" min={lim.carreSize[0]} max={lim.carreSize[1]} value={g.carreSize} onChange={(e) => send({ carreSize: Number(e.target.value) })} aria-label="Dimensions du Carré" />
             <div className="st-carre" style={{ gridTemplateColumns: `repeat(${g.carreSize}, 1fr)` }}>{Array.from({ length: g.carreSize ** 2 }, (_, k) => <i key={k} />)}</div>
-            <small>{g.carreSize ** 2} cartes communes + 4 par joueur = {carreCardsNeeded(g.carreSize, n)} / 52</small>
+            <small>{g.carreSize ** 2} cartes communes + 3 par joueur = {carreCardsNeeded(g.carreSize, n)} / 52</small>
           </section>
 
           <section className="st-sec">

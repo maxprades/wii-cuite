@@ -1,7 +1,7 @@
 /**
  * Roulette de casino (section 8.9) — Casino bling-bling de pacotille.
  *
- * Roue européenne 0–36, cinq lancers, tirage uniforme indépendant fixé par
+ * Roue européenne 0–36, trois lancers par défaut, tirage uniforme indépendant fixé par
  * le serveur à la fermeture des paris. Budget de 1 à 3 jetons au total par
  * humain et par lancer, répartissables entre plusieurs paris valides sur le
  * tapis. Règlement : la somme des mises perdantes est reçue par le parieur ;

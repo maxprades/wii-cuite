@@ -7,7 +7,7 @@ import {
   placeMysteries, occupiedTiles, MYSTERY_TYPES, MYSTERY_TITLES, MYSTERY_RULES, type MysteryType,
   type Award, type BoardOut, type EffectAct, type BoardState, type Choice, type GameSettings, type Ledger, type Phase, type PrivateView, type PublicRoom,
   type PublicSkip, type Timing, type TurnOrderState,
-  boardGameAct, boardGameSkip, gameSkipLabel, gamePublic, gamePrivate, DEFAULT_GAME_OPTIONS, startGameSlot, makeTeams, GAMES, sanitizeGameOptions, availableGames, MYSTERY_FREQ_SHARE, type GameAct, type GameOptions, type GameId,
+  boardGameAct, boardGameAbort, boardGameSkip, gameSkipLabel, gamePublic, gamePrivate, DEFAULT_GAME_OPTIONS, startGameSlot, makeTeams, GAMES, sanitizeGameOptions, availableGames, MYSTERY_FREQ_SHARE, type GameAct, type GameOptions, type GameId,
   boardBotIntents, isBot, gamePlayers, LOBBY_BOT_AVATARS, LOBBY_BOT_IDS, LOBBY_BOT_NAMES, MAX_LOBBY_BOTS, AVATARS, type BotDo, type BotIntent,
 } from '@wii-cuite/shared';
 import type { Rng } from './rng.ts';
@@ -461,6 +461,19 @@ export class Room {
     this.touch('skip', plan.target);
     this.tick(now);
     return this.remember(actionId, plan.label);
+  }
+
+  /** Arrêt total du mini-jeu en cours (bouton de l'hôte). */
+  abortGame(actionId: string) {
+    if (this.actions.has(actionId)) return;
+    const b = this.board;
+    if (this.phase !== 'board' || !b || b.step !== 'minigame') throw new GameError('Aucun mini-jeu en cours.');
+    const now = this.clock();
+    this.guard(() => { boardGameAbort(b, now); });
+    this.syncFreeze(now);
+    this.touch('abort-game', b.game?.id ?? '');
+    this.tick(now);
+    this.remember(actionId, true);
   }
 
   /* ---------------- Ordre et plateau ---------------- */

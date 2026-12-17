@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { PublicRoom } from '@wii-cuite/shared';
 import { useServerNow } from '../../common/effectUi.tsx';
 import { GAME_META } from './meta.ts';
@@ -12,7 +13,10 @@ const LAPS = 4;
  */
 export function SelectRoulette({ room }: { room: PublicRoom }) {
   const g = room.board!.game!;
-  const now = useServerNow(room.serverNow - Date.now(), room.pause.frozenAt, 33);
+  // Décalage d'horloge figé à la réception de l'état : recalculé à chaque rendu, il annulait
+  // l'avance du temps local et la roue restait bloquée jusqu'au prochain message du serveur.
+  const offset = useMemo(() => room.serverNow - Date.now(), [room.serverNow]);
+  const now = useServerNow(offset, room.pause.frozenAt, 33);
   const pool = g.pool;
   const target = LAPS * pool.length + pool.indexOf(g.id);
   const end = (g.deadline ?? now) - 1500;

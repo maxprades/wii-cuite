@@ -2,7 +2,7 @@ import { useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BOARD, type PublicBoard, type PublicPlayer } from '@wii-cuite/shared';
-import { Island, reduceMotion } from './Island.tsx';
+import { Island, occlusion, reduceMotion } from './Island.tsx';
 import { Tiles, tilePos } from './Tiles.tsx';
 import { Avatar3D, type AvatarAnim } from '../../common/avatar3d/Avatar3D.tsx';
 import { dieQuaternion, makeDieFaces } from '../textures.ts';
@@ -18,6 +18,24 @@ export interface Live {
 const serverTime = (live: Live) => live.frozenAt ?? Date.now() + live.offset;
 const FIG_SCALE = 0.62;
 
+/**
+ * Position entre deux cases en suivant la spirale de l'île (angle et rayon
+ * interpolés, pas la corde qui coupe la montagne). En montée, le pion prend sa
+ * hauteur tôt ; en descente, il la garde jusqu'au bout : il ne traverse jamais
+ * la falaise de la terrasse du dessus.
+ */
+export function alongSpiral(A: THREE.Vector3, B: THREE.Vector3, f: number, out: THREE.Vector3) {
+  const thA = Math.atan2(A.x, A.z), thB = Math.atan2(B.x, B.z);
+  let d = thB - thA;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  const rA = Math.hypot(A.x, A.z), rB = Math.hypot(B.x, B.z);
+  const th = thA + d * f, r = rA + (rB - rA) * f;
+  const dy = B.y - A.y;
+  const fy = Math.abs(dy) < 0.05 ? f : dy > 0 ? 1 - (1 - f) * (1 - f) : f * f;
+  out.set(Math.sin(th) * r, A.y + dy * fy, Math.cos(th) * r);
+  return out;
+}
+
 /** Où se trouve un pion à l'instant t : sur sa case, ou en plein saut pendant l'animation. */
 export function pawnPlace(b: PublicBoard, playerId: string, t: number, out: THREE.Vector3): { facing: number | null; moving: boolean } {
   const active = b.order[b.current] === playerId;
@@ -28,14 +46,22 @@ export function pawnPlace(b: PublicBoard, playerId: string, t: number, out: THRE
     const i = Math.min(steps - 1, Math.floor(k));
     const f = k - i;
     const A = tilePos(anim.path[i]!), B = tilePos(anim.path[i + 1]!);
-    out.copy(A).lerp(B, f);
+    alongSpiral(A, B, f, out);
     const moving = k > 0 && k < steps;
     if (anim.style === 'fall') {
-      // Chute : le pion est projeté en l'air puis retombe à l'étage inférieur.
-      if (moving) out.y += Math.sin(f * Math.PI) * 4.5;
+      // Chute : le pion est projeté vers l'extérieur de la montagne puis retombe à l'étage inférieur.
+      if (moving) {
+        const r = Math.hypot(out.x, out.z) || 1;
+        const push = Math.sin(f * Math.PI) * 3;
+        out.x += (out.x / r) * push;
+        out.z += (out.z / r) * push;
+        out.y += Math.sin(f * Math.PI) * 4.5;
+      }
       return { facing: null, moving };
     }
-    if (moving) out.y += Math.sin(f * Math.PI) * (anim.style === 'back' ? 0.55 : 0.9);
+    // Marche d'escalier : un saut un peu plus haut quand on change de hauteur.
+    const climb = Math.abs(B.y - A.y);
+    if (moving) out.y += Math.sin(f * Math.PI) * (anim.style === 'back' ? 0.55 : 0.9) + Math.sin(f * Math.PI) * Math.min(0.8, climb * 0.35);
     // Recul forcé : le pion garde le regard vers l'avant et recule.
     if (anim.style === 'back') return { facing: Math.atan2(A.x - B.x, A.z - B.z), moving };
     return { facing: Math.atan2(B.x - A.x, B.z - A.z), moving };
@@ -212,6 +238,9 @@ function CameraDirector({ live }: { live: MutableRefObject<Live> }) {
     camera.position.lerp(goalPos, k);
     look.lerp(goalLook, k);
     camera.lookAt(look);
+    // Le décor entre la caméra et le joueur suivi s'efface (sauf survol d'ouverture et bifurcation).
+    occlusion.on = b.step !== 'intro' && b.step !== 'fork';
+    occlusion.focus.copy(goalLook);
   });
   return null;
 }

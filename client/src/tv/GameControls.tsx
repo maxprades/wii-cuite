@@ -20,6 +20,13 @@ export function GameControls({ room }: { room: PublicRoom }) {
     const id = setTimeout(() => setArmed(target), 700);
     return () => clearTimeout(id);
   }, [target]);
+  // Arrêt total du mini-jeu : un premier appui arme, le second (dans les 4 s) confirme.
+  const [abortArmed, setAbortArmed] = useState(false);
+  useEffect(() => {
+    if (!abortArmed) return;
+    const id = setTimeout(() => setAbortArmed(false), 4000);
+    return () => clearTimeout(id);
+  }, [abortArmed]);
   const finished = room.phase === 'board' && room.board?.step === 'victory';
   if (room.phase === 'lobby' || finished) return null;
 
@@ -37,6 +44,15 @@ export function GameControls({ room }: { room: PublicRoom }) {
     const r = await call<{ label: string }>('host:skip', { actionId: skipId.current.id, target: room.skip.target });
     setBusy(false);
     flash(r.ok ? `Passé : ${r.label}` : r.error);
+  };
+  const inGame = room.phase === 'board' && room.board?.step === 'minigame';
+  const abortGame = async () => {
+    if (!abortArmed) { setAbortArmed(true); return; }
+    setAbortArmed(false);
+    setBusy(true);
+    const r = await call('host:abortGame', { actionId: newActionId() });
+    setBusy(false);
+    flash(r.ok ? 'Mini-jeu arrêté : retour au plateau' : r.error);
   };
   const demo = async () => {
     const r = await call('host:demo', { actionId: newActionId() });
@@ -84,6 +100,12 @@ export function GameControls({ room }: { room: PublicRoom }) {
           <option value="minijeu:roulette">Mini-jeu : Roulette</option>
           <option value="minijeu:imposteur">Mini-jeu : Imposteur</option>
         </select>
+      )}
+      {inGame && (
+        <button className={`gc-btn ${abortArmed ? 'danger' : ''}`} disabled={busy} onClick={abortGame} title="Arrête tout le mini-jeu et revient au plateau">
+          ⏹ {abortArmed ? 'Confirmer ?' : 'Arrêter le mini-jeu'}
+          <small>{abortArmed ? 'appuie encore pour arrêter' : 'retour direct au plateau'}</small>
+        </button>
       )}
       <button className="gc-btn" disabled={busy} onClick={togglePause} aria-pressed={room.pause.manual}>
         {room.pause.manual ? '▶ Reprendre' : '❚❚ Pause'}

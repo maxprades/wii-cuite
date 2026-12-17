@@ -41,6 +41,20 @@ export function EffectScreen({ room, me, status }: { room: PublicRoom; me: strin
     return <MysteryScreen room={room} me={me} now={now} offset={offset} act={act} isSent={isSent} giver={giver} status={<>{err && <p className="error">{err}</p>}{status}</>} />;
   }
 
+  // Piège : animation sur tous les téléphones (chute, recul, retour), pour le joueur comme pour les autres.
+  if (e.kind === 'piege' && e.trap) {
+    return (
+      <div className="screen board-phone">
+        <div className="card fx-phone bad">
+          <h2>{e.title}</h2>
+          <TrapAnim key={`${b.turn}`} kind={e.trap.kind} avatarId={who.avatarId} />
+          <p className="fx-phone-text">{mine ? e.text : `${who.name} : ${e.text}`}</p>
+        </div>
+        {status}
+      </div>
+    );
+  }
+
   if (!mine) {
     return (
       <div className="screen board-phone">
@@ -171,6 +185,20 @@ function watching(e: NonNullable<PublicRoom['board']>['effect'] & object, byId: 
   if (e.kind === 'defi') return e.phase === 'memo' ? 'mémorise une suite de couleurs…' : 'relève un défi, regarde le grand écran !';
   if (e.kind === 'hasard') return 'tente sa chance…';
   return e.text;
+}
+
+/** Petite scène animée du piège : éboulement (rochers + chute), recul ou vague. */
+function TrapAnim({ kind, avatarId }: { kind: 'recul' | 'chute' | 'retour'; avatarId: string }) {
+  useEffect(() => { navigator.vibrate?.(kind === 'chute' ? [80, 60, 80, 60, 200] : [60, 40, 60]); }, [kind]);
+  return (
+    <div className={`trap-anim ${kind}`} aria-hidden>
+      {kind === 'chute' && <div className="ta-rocks"><span>🪨</span><span>🪨</span><span>🪨</span><span>💥</span></div>}
+      {kind === 'retour' && <div className="ta-wave">🌊🌊🌊</div>}
+      {kind === 'recul' && <div className="ta-arrows">⬅⬅⬅</div>}
+      <div className="ta-av"><AvatarThumb id={avatarId} size={120} mood="sad" /></div>
+      {kind === 'chute' && <div className="ta-ground" />}
+    </div>
+  );
 }
 
 function Card({ title, text, big, tone }: { title: string; text: string; big?: string; tone?: 'bad' }) {

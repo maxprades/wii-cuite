@@ -30,7 +30,7 @@ export function SpinWheel({ labels, colors, target, size = 340, spinMs = 4000, i
           const tr = n > 12 ? 88 : 62;
           return (
             <g key={i}>
-              <path d={`M0 0 L${r * Math.cos(a0)} ${r * Math.sin(a0)} A${r} ${r} 0 0 1 ${r * Math.cos(a1)} ${r * Math.sin(a1)} Z`} fill={colors[i % colors.length]} stroke="#e9c46a" strokeWidth={n > 12 ? 0.8 : 2.5} />
+              {n === 1 ? <circle r={r} fill={colors[0]} stroke="#e9c46a" strokeWidth={2.5} /> : <path d={`M0 0 L${r * Math.cos(a0)} ${r * Math.sin(a0)} A${r} ${r} 0 0 1 ${r * Math.cos(a1)} ${r * Math.sin(a1)} Z`} fill={colors[i % colors.length]} stroke="#e9c46a" strokeWidth={n > 12 ? 0.8 : 2.5} />}
               <text x={tr * Math.cos(mid)} y={tr * Math.sin(mid)} transform={`rotate(${(i + 0.5) * seg + (n > 12 ? 0 : 0)} ${tr * Math.cos(mid)} ${tr * Math.sin(mid)})`}
                 textAnchor="middle" dominantBaseline="middle" fill={textColor} fontWeight="900" fontSize={fontSize}>{l}</text>
             </g>

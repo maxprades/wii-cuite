@@ -2,7 +2,7 @@
  * Le Carré — mémoire et bluff (section 8.3) — saloon de tricheurs.
  *
  * Grille N × N (3 à 5, défaut 4) de cartes communes face cachée ; la rangée
- * du bas vaut 1, celle du haut N. Chaque humain a quatre emplacements
+ * du bas vaut 1, celle du haut N. Chaque humain a trois emplacements
  * personnels, montrés pendant la mémorisation puis retournés : leur ordre ne
  * change jamais.
  *
@@ -24,7 +24,7 @@ import { fail, shuffle, type GameDef, type GameIO } from './framework.ts';
 
 export const CARRE_MIN = 3;
 export const CARRE_MAX = 5;
-export const CARRE_HAND = 4;
+export const CARRE_HAND = 3;
 const ANNOUNCE_MS = 14_000;
 const DECIDE_MS = 20_000;
 const FLIP_MS = 2600;
@@ -130,7 +130,7 @@ export const CARRE: GameDef<CarreState> = {
   title: 'Le Carré du Saloon',
   universe: 'Saloon de tricheurs : table usée, regards suspects, portes battantes et accusations théâtrales.',
   rules: [
-    'Mémorise tes quatre cartes : elles se retournent ensuite, sans jamais changer de place.',
+    'Mémorise tes trois cartes : elles se retournent ensuite, sans jamais changer de place.',
     'À chaque carte du Carré, annonce que tu as la même valeur et désigne quelqu’un. Tu peux bluffer.',
     'La cible choisit « Je te crois » (elle reçoit la valeur de la rangée) ou « Menteur ! ».',
     'Contesté : si l’annonce était vraie la cible reçoit, sinon c’est le menteur.',
@@ -145,7 +145,7 @@ export const CARRE: GameDef<CarreState> = {
     const grid: CarreCell[] = [];
     for (let row = 0; row < size; row++) for (let col = 0; col < size; col++) grid.push({ card: cards.pop()!, value: row + 1, open: false });
     const hands: Record<string, PlayingCard[]> = {};
-    for (const p of players) hands[p] = [cards.pop()!, cards.pop()!, cards.pop()!, cards.pop()!];
+    for (const p of players) hands[p] = Array.from({ length: CARRE_HAND }, () => cards.pop()!);
     return {
       players, size, grid, idx: -1, hands, deck: cards, discard: [],
       phase: 'memo', deadline: io.now + Math.max(3000, io.opts.memoMs),

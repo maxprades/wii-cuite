@@ -38,9 +38,10 @@ const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0,
  * Face de dé. Quand la valeur arrive, le dé roule `rollMs` puis la montre
  * (une seule fois : un rechargement en pleine révélation montre la valeur).
  */
-export function DieFace({ value, size = 120, rollMs = 1100 }: { value?: number; size?: number; rollMs?: number }) {
+export function DieFace({ value, size = 120, rollMs = 1100, roll = false }: { value?: number; size?: number; rollMs?: number; roll?: boolean }) {
   const [shown, setShown] = useState<number | undefined>(undefined);
-  const [first] = useState(value);
+  // `roll` : le dé roule aussi quand sa valeur est déjà connue au montage (téléphones).
+  const [first] = useState(roll ? undefined : value);
   useEffect(() => {
     if (value === undefined) { setShown(undefined); return; }
     if (first === value) { setShown(value); return; }

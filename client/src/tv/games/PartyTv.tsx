@@ -8,13 +8,18 @@ import { Faces, SpinWheel } from './widgets.tsx';
 interface JamaisView {
   phase: 'vote' | 'reveal' | 'spin' | 'result' | 'done'; i: number; n: number; deadline: number | null; text: string; voted: string[];
   groups: { deja: string[]; jamais: string[]; pass: string[] } | null; target: 'deja' | 'jamais' | null; spinTarget: 'deja' | 'jamais' | null;
+  wheel?: ('deja' | 'jamais')[] | null; slice?: number | null;
 }
 const J_LABELS = ['DÉJÀ', 'JAMAIS', 'DÉJÀ', 'JAMAIS', 'DÉJÀ', 'JAMAIS', 'DÉJÀ', 'JAMAIS'];
 
 function JamaisView({ room, view, now }: TvGameProps) {
   const v = view as JamaisView;
   const order = room.board!.order;
-  const spinIdx = v.spinTarget ? (v.spinTarget === 'deja' ? 4 : 5) : v.target ? (v.target === 'deja' ? 4 : 5) : null;
+  // Une part par joueur de chaque groupe : la roulette penche du côté le plus nombreux.
+  const wheel = v.wheel?.length ? v.wheel : null;
+  const labels = wheel ? wheel.map((w) => (w === 'deja' ? 'DÉJÀ' : 'JAMAIS')) : J_LABELS;
+  const wheelColors = wheel ? wheel.map((w) => (w === 'deja' ? '#e84393' : '#2e7de1')) : ['#e84393', '#2e7de1'];
+  const spinIdx = wheel ? v.slice ?? null : v.spinTarget ? (v.spinTarget === 'deja' ? 4 : 5) : v.target ? (v.target === 'deja' ? 4 : 5) : null;
   return (
     <div className="gs-jamais">
       <div className="panel gs-statement">
@@ -29,7 +34,7 @@ function JamaisView({ room, view, now }: TvGameProps) {
             {v.groups.deja.length ? <Faces room={room} ids={v.groups.deja} size={56} mood={v.target === 'deja' ? 'sad' : 'happy'} /> : <p className="muted">Personne</p>}
           </div>
           {(v.phase === 'spin' || v.phase === 'result') && (
-            <SpinWheel labels={J_LABELS} colors={['#e84393', '#2e7de1']} target={spinIdx} size={300} spinMs={3800} fontSize={14} />
+            <SpinWheel labels={labels} colors={wheelColors} target={spinIdx} size={300} spinMs={3800} fontSize={14} />
           )}
           <div className={`panel gs-group jamais ${v.target === 'jamais' ? 'hit' : v.target ? 'safe' : ''}`}>
             <h3>Jamais</h3>
