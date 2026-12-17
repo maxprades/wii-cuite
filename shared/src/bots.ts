@@ -32,6 +32,7 @@ export const LOBBY_BOT_NAMES = ['Robo-Gérard', 'Josiane 2.0'] as const;
 /** Avatars préférés des bots (pris s'ils sont libres). */
 export const LOBBY_BOT_AVATARS = ['canard-notaire', 'chien-maitre-hotel', 'loutre-championne', 'capybara-peignoir', 'grenouille-culturiste', 'mouton-pdg'];
 
+/** Temps de réflexion des bots : environ 2,5 fois plus courts qu'avant (retour de partie test), sauf réflexes. */
 /** Bonne réponse d'un bot aux questions et calculs (il n'est pas infaillible). */
 export const BOT_ACCURACY = 0.55;
 
@@ -68,10 +69,10 @@ export function boardBotIntents(b: BoardState, bots: ReadonlySet<string>): BotIn
   const active = b.order[b.current]!;
   const out: BotIntent[] = [];
   if (b.step === 'roll' && bots.has(active)) {
-    out.push({ key: `roll:${b.turn}`, bot: active, delay: [1200, 2600], decide: () => ({ kind: 'roll' }) });
+    out.push({ key: `roll:${b.turn}`, bot: active, delay: [500, 1050], decide: () => ({ kind: 'roll' }) });
   }
   if (b.step === 'fork' && b.fork && bots.has(active)) {
-    out.push({ key: `fork:${b.turn}:${b.fork.at}`, bot: active, delay: [1500, 3000], decide: (rng) => ({ kind: 'choose', choice: rng.int(0, 2) as Choice }) });
+    out.push({ key: `fork:${b.turn}:${b.fork.at}`, bot: active, delay: [600, 1200], decide: (rng) => ({ kind: 'choose', choice: rng.int(0, 2) as Choice }) });
   }
   if (b.step === 'effect' && b.effect) out.push(...effectIntents(b, bots));
   if (b.step === 'minigame' && b.game && b.game.phase === 'play' && !b.game.gives.length) out.push(...gameIntents(b.game.id, b.game.key, b.game.state, bots));
@@ -86,7 +87,7 @@ function effectIntents(b: BoardState, bots: ReadonlySet<string>): BotIntent[] {
     const giver = e.giver ?? e.player;
     if (bots.has(giver)) {
       out.push({
-        key: `${key}:give`, bot: giver, delay: [1500, 3000],
+        key: `${key}:give`, bot: giver, delay: [600, 1200],
         decide: (rng) => ({ kind: 'effect', act: { type: 'give', to: pickOne(rng, b.order.filter((id) => id !== giver && !isBot(id))) } }),
       });
     }
@@ -106,15 +107,15 @@ function effectIntents(b: BoardState, bots: ReadonlySet<string>): BotIntent[] {
           decide: (_rng, now) => ({ kind: 'effect', act: { type: 'buzz', reactionMs: Math.max(150, now - goAt) } }),
         });
       } else if (m.type === 'des') {
-        out.push({ key: k, bot, delay: [1000, 3000], decide: () => ({ kind: 'effect', act: { type: 'roll' } }) });
+        out.push({ key: k, bot, delay: [400, 1200], decide: () => ({ kind: 'effect', act: { type: 'roll' } }) });
       } else if (m.type === 'question' || m.type === 'calcul') {
         const correct = b.secret?.mys?.correct;
         out.push({
-          key: k, bot, delay: [2500, 9000],
+          key: k, bot, delay: [1000, 3600],
           decide: (rng, _now, waited) => ({ kind: 'effect', act: { type: 'answer', answer: { choice: answer(rng, correct), reactionMs: waited } } }),
         });
       } else {
-        out.push({ key: k, bot, delay: [1500, 5000], decide: (rng) => ({ kind: 'effect', act: { type: 'chest', value: rng.int(0, 3) as 0 | 1 | 2 } }) });
+        out.push({ key: k, bot, delay: [600, 2000], decide: (rng) => ({ kind: 'effect', act: { type: 'chest', value: rng.int(0, 3) as 0 | 1 | 2 } }) });
       }
     }
     return out;
@@ -125,14 +126,14 @@ function effectIntents(b: BoardState, bots: ReadonlySet<string>): BotIntent[] {
     const a = e.autoroute!;
     const ref = a.cards[a.cards.length - 1]!;
     out.push({
-      key: `${key}:ar:${a.attempt}:${a.cards.length}`, bot, delay: [1400, 2800],
+      key: `${key}:ar:${a.attempt}:${a.cards.length}`, bot, delay: [550, 1100],
       decide: (rng) => ({ kind: 'effect', act: { type: 'guess', value: ref.rank > 8 ? 'moins' : ref.rank < 8 ? 'plus' : pickOne(rng, ['plus', 'moins'] as const) } }),
     });
   }
   if (e.kind === 'hasard' && e.phase === 'wait') {
     const env = e.hasard?.game === 'enveloppes';
     out.push({
-      key: `${key}:wait`, bot, delay: [1500, 3200],
+      key: `${key}:wait`, bot, delay: [600, 1300],
       decide: (rng) => ({ kind: 'effect', act: env ? { type: 'pick', value: rng.int(0, 2) as 0 | 1 } : { type: 'go' } }),
     });
   }
@@ -147,7 +148,7 @@ function effectIntents(b: BoardState, bots: ReadonlySet<string>): BotIntent[] {
       });
     } else if (d.game === 'memoire') {
       out.push({
-        key: `${key}:defi`, bot, delay: [3000, 6000],
+        key: `${key}:defi`, bot, delay: [1200, 2400],
         decide: (rng) => {
           const seq = [...(secret.sequence ?? [])];
           // Un trou de mémoire de temps en temps.
@@ -157,7 +158,7 @@ function effectIntents(b: BoardState, bots: ReadonlySet<string>): BotIntent[] {
       });
     } else {
       out.push({
-        key: `${key}:defi`, bot, delay: [2500, 7000],
+        key: `${key}:defi`, bot, delay: [1000, 2800],
         decide: (rng) => ({ kind: 'effect', act: { type: 'answer', answer: { choice: answer(rng, secret.correct, d.choices?.length ?? 4) } } }),
       });
     }
@@ -186,20 +187,20 @@ export function gameIntents(id: GameId, slotKey: string, state: unknown, bots: R
     if (s.phase !== 'question') return out;
     const q = s.questions[s.i]!;
     for (const bot of s.players) if (bots.has(bot) && !s.answers[bot]) {
-      out.push({ key: k(`q${s.i}`, bot), bot, delay: [3000, 13_000], decide: (rng) => play({ choice: answer(rng, q.correct) }) });
+      out.push({ key: k(`q${s.i}`, bot), bot, delay: [1200, 5200], decide: (rng) => play({ choice: answer(rng, q.correct) }) });
     }
   } else if (id === 'jamais') {
     const s = state as JamaisState;
     if (s.phase !== 'vote') return out;
     for (const bot of s.players) if (bots.has(bot) && !s.votes[bot]) {
-      out.push({ key: k(`a${s.i}`, bot), bot, delay: [2000, 8000], decide: (rng) => play({ vote: rng.int(0, 2) ? 'deja' : 'jamais' }) });
+      out.push({ key: k(`a${s.i}`, bot), bot, delay: [800, 3200], decide: (rng) => play({ vote: rng.int(0, 2) ? 'deja' : 'jamais' }) });
     }
   } else if (id === 'pmu') {
     const s = state as PmuState;
     if (s.phase !== 'pick') return out;
     for (const bot of s.players) if (bots.has(bot) && !(bot in s.picks)) {
       out.push({
-        key: k(`c${s.race}`, bot), bot, delay: [3000, 9000],
+        key: k(`c${s.race}`, bot), bot, delay: [1200, 3600],
         decide: (rng) => {
           const a = { rank: rng.int(2, 14), suit: rng.int(0, 4) };
           let c = { rank: rng.int(2, 14), suit: rng.int(0, 4) };
@@ -212,13 +213,13 @@ export function gameIntents(id: GameId, slotKey: string, state: unknown, bots: R
     const s = state as RouletteState;
     if (s.phase !== 'bet') return out;
     for (const bot of s.players) if (bots.has(bot) && s.bets[bot] === undefined) {
-      out.push({ key: k(`l${s.spin}`, bot), bot, delay: [3000, 10_000], decide: (rng) => play({ bets: rouletteBets(rng) }) });
+      out.push({ key: k(`l${s.spin}`, bot), bot, delay: [1200, 4000], decide: (rng) => play({ bets: rouletteBets(rng) }) });
     }
   } else if (id === 'pyramide') {
     const s = state as PyramideState;
     if (s.phase !== 'choose' || !bots.has(s.active)) return out;
     out.push({
-      key: k(`p${s.turn}`, s.active), bot: s.active, delay: [2000, 4500],
+      key: k(`p${s.turn}`, s.active), bot: s.active, delay: [800, 1800],
       decide: (rng) => {
         const hidden = s.slots.map((x, i) => (x.open ? -1 : i)).filter((i) => i >= 0);
         return play({ slot: pickOne(rng, hidden), color: rng.int(0, 2) ? 'rouge' : 'noir' });
@@ -230,7 +231,7 @@ export function gameIntents(id: GameId, slotKey: string, state: unknown, bots: R
       const card = s.grid[s.idx]!.card;
       for (const bot of s.players) if (bots.has(bot) && !s.answered.includes(bot)) {
         out.push({
-          key: k(`c${s.idx}`, bot), bot, delay: [2000, 7000],
+          key: k(`c${s.idx}`, bot), bot, delay: [800, 2800],
           decide: (rng) => {
             const hand = s.hands[bot] ?? [];
             const slot = hand.findIndex((c) => c.rank === card.rank);
@@ -244,7 +245,7 @@ export function gameIntents(id: GameId, slotKey: string, state: unknown, bots: R
     } else if (s.phase === 'decide') {
       const claim = s.claims[s.qi];
       if (claim && bots.has(claim.target)) {
-        out.push({ key: k(`d${s.idx}-${s.qi}`, claim.target), bot: claim.target, delay: [2000, 5000], decide: (rng) => play({ verdict: chance(rng, 0.45) ? 'menteur' : 'crois' }) });
+        out.push({ key: k(`d${s.idx}-${s.qi}`, claim.target), bot: claim.target, delay: [800, 2000], decide: (rng) => play({ verdict: chance(rng, 0.45) ? 'menteur' : 'crois' }) });
       }
     }
   }

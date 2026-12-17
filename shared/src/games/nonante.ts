@@ -20,7 +20,7 @@ export interface Card99 { id: string; rank: number; suit: number }
 const JOKER = 0;
 const TURN_MS = 45_000;
 const SHOW_MS = 1500;
-const BOT_MS = 1800;
+const BOT_MS = 900;
 const LOST_MS = 6000;
 /** Cul sec : compté comme le plafond d'une fiche. */
 export const CUL_SEC_AMOUNT = 10;

@@ -19,7 +19,7 @@ const PICK_MS = 60_000;
 const JUDGE_MS = 75_000;
 const VERDICT_MS = 7500;
 /** Les bots posent leur carte après un court délai. */
-const BOT_DELAY_MS = 2500;
+const BOT_DELAY_MS = 1200;
 
 export interface TribunalState {
   humans: string[];
