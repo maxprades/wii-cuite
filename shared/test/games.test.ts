@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GAMES, GAME_IDS, CARRE, PYRAMIDE, NONANTE, ROULETTE, JAMAIS, IMPOSTEUR, TRIBUNAL, PMU,
-  applyCard, crossedTens, penaltyValue, legalMoves, settleBets, isValidBet, validCombos, carreCardsNeeded, pyramidCards,
+  applyCard, crossedTens, jamaisWheel, penaltyValue, legalMoves, settleBets, isValidBet, validCombos, carreCardsNeeded, pyramidCards,
   JAMAIS_BANK, IMPOSTEUR_PAIRS, TRIBUNAL_PROMPTS, TRIBUNAL_ANSWERS, QUIZ_BANK, type GameDef,
 } from '../src/index.ts';
 import { harness } from './gameHarness.ts';
@@ -210,6 +210,19 @@ describe('Jamais, Imposteur, Tribunal, PMU', () => {
     if (h.s.phase !== 'vote') h.step();
     h.act('p0', { vote: 'deja' });
     expect(() => h.act('p0', { vote: 'jamais' })).toThrow(/verrouillé/);
+  });
+  it('J’ai déjà : la roulette a une part par joueur de chaque groupe', () => {
+    expect(jamaisWheel(0, 0)).toEqual(['deja', 'jamais']);
+    expect(jamaisWheel(3, 0)).toEqual(['deja', 'deja', 'deja']);
+    const w = jamaisWheel(4, 1);
+    expect(w.filter((x) => x === 'deja')).toHaveLength(4);
+    expect(w.filter((x) => x === 'jamais')).toHaveLength(1);
+    const h = harness(JAMAIS, P(4));
+    if (h.s.phase !== 'vote') h.step();
+    h.act('p0', { vote: 'deja' }); h.act('p1', { vote: 'deja' }); h.act('p2', { vote: 'deja' }); h.act('p3', { vote: 'pass' });
+    h.step();
+    expect(h.s.wheel).toEqual(['deja', 'deja', 'deja']);
+    expect(h.s.target).toBe('deja');
   });
   it('Imposteur : le mot de l’imposteur n’est pas public', () => {
     const h = harness(IMPOSTEUR, P(4));

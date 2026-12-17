@@ -2,8 +2,9 @@
  * J'ai déjà / Je n'ai jamais (section 8.5) — Villa de téléréalité kitsch.
  *
  * Pour chaque affirmation : choix secret Déjà / Jamais / passer, verrouillé ;
- * révélation des deux groupes ; roulette à chances égales Déjà ou Jamais
- * (décidée par le serveur à la fermeture) ; chaque humain du groupe désigné
+ * révélation des deux groupes ; roulette Déjà ou Jamais dont les parts
+ * suivent le nombre de joueurs de chaque groupe (une part par joueur, décidée
+ * par le serveur à la fermeture ; deux groupes vides : moitié-moitié) ; chaque humain du groupe désigné
  * reçoit 2. Groupe vide : rien, pas de relance. Un passage ne place dans
  * aucun groupe. Pas de vote accusatoire ni de pénalité de passage.
  */
@@ -27,18 +28,38 @@ export interface JamaisState {
   votes: Record<string, Vote>;
   /** Groupe désigné par la roulette (fixé à la fermeture des choix, révélé après). */
   target: 'deja' | 'jamais' | null;
+  /** Parts de la roulette (une par joueur de chaque groupe) et part tirée. */
+  wheel: ('deja' | 'jamais')[];
+  slice: number | null;
+}
+
+/** Parts de la roulette : une par joueur de chaque groupe, mélangées régulièrement (deux groupes vides : 1 et 1). */
+export function jamaisWheel(deja: number, jamais: number): ('deja' | 'jamais')[] {
+  if (deja + jamais === 0) return ['deja', 'jamais'];
+  const out: ('deja' | 'jamais')[] = [];
+  let d = 0, j = 0;
+  // Répartition régulière : on place à chaque fois le groupe le plus « en retard » sur sa proportion.
+  while (d + j < deja + jamais) {
+    if (j >= jamais || (d < deja && (d + 1) / deja <= (j + 1) / jamais)) { out.push('deja'); d++; } else { out.push('jamais'); j++; }
+  }
+  return out;
 }
 
 function open(s: JamaisState, io: GameIO) {
   s.phase = 'vote';
   s.votes = {};
   s.target = null;
+  s.wheel = [];
+  s.slice = null;
   s.deadline = io.now + VOTE_MS;
 }
 
 function close(s: JamaisState, io: GameIO) {
   for (const p of s.players) s.votes[p] ??= 'pass';
-  s.target = io.rng.int(0, 2) === 0 ? 'deja' : 'jamais';
+  const count = (v: Vote) => s.players.filter((p) => s.votes[p] === v).length;
+  s.wheel = jamaisWheel(count('deja'), count('jamais'));
+  s.slice = io.rng.int(0, s.wheel.length);
+  s.target = s.wheel[s.slice]!;
   s.phase = 'reveal';
   s.deadline = io.now + io.ms(REVEAL_MS);
 }
@@ -49,13 +70,13 @@ export const JAMAIS: GameDef<JamaisState> = {
   universe: 'Villa de téléréalité kitsch : fauteuils de révélation, néons et dramatisation à outrance.',
   rules: [
     'Une affirmation : réponds en secret Déjà ou Jamais (ou passe).',
-    'Les deux groupes sont révélés, puis la roulette désigne Déjà ou Jamais.',
+    'Les deux groupes sont révélés, puis la roulette désigne Déjà ou Jamais : plus un groupe est nombreux, plus sa part est grande.',
     `Chaque membre du groupe désigné reçoit ${JAMAIS_AMOUNT}.`,
   ],
   min: 2, max: 6,
   start(players, _teams, io) {
     const items = drawFresh(JAMAIS_BANK, io.opts.statements, io.seen('jamais'), io.rng).map((x) => ({ id: x.id, text: x.text }));
-    const s: JamaisState = { players, items, i: 0, phase: 'vote', deadline: null, votes: {}, target: null };
+    const s: JamaisState = { players, items, i: 0, phase: 'vote', deadline: null, votes: {}, target: null, wheel: [], slice: null };
     open(s, io);
     return s;
   },
@@ -100,6 +121,8 @@ export const JAMAIS: GameDef<JamaisState> = {
       target: s.phase === 'result' || s.phase === 'done' ? s.target : null,
       spinning: s.phase === 'spin',
       spinTarget: s.phase === 'spin' ? s.target : null,
+      wheel: shown ? s.wheel : null,
+      slice: s.phase === 'spin' || s.phase === 'result' ? s.slice : null,
     };
   },
   priv(s, playerId) {
