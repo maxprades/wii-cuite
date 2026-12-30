@@ -74,6 +74,9 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   statements: 10, quizQuestions: 10, memoMs: 10_000, imposteurRounds: 3, pmuRaces: 3, rouletteSpins: 3, mysteryFreq: 'normal',
 };
 
+/** Au-delà de ce nombre de joueurs, les jeux où l'on attend chacun son tour raccourcissent leurs manches. */
+export const CROWD = 6;
+
 export const isBot = (id: string) => id.startsWith('bot:');
 
 /** Environnement fourni par le serveur à chaque appel d'un module. */
@@ -159,7 +162,7 @@ export function drawFresh<T extends { id: string }>(bank: readonly T[], n: numbe
 
 // ─── Équipes (section 5) ─────────────────────────────────────────────
 
-/** Tire des équipes : 2 humains = individuel ; 3 et 5 : inégales ; 4 et 6 : équilibrées. */
+/** Tire des équipes : 2 humains = individuel ; nombre impair : une personne de plus d'un côté. */
 export function makeTeams(players: string[], rng: Dice): string[][] {
   if (players.some(isBot)) {
     // Bots du salon : humains et bots sont répartis à tour de rôle, pour mélanger les équipes.

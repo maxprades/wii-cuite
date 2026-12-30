@@ -11,6 +11,7 @@
  * Jetons virtuels, aucune monnaie réelle.
  */
 import { fail, type GameDef, type GameIO } from './framework.ts';
+import { MAX_PLAYERS } from '../protocol.ts';
 
 export const RED_NUMBERS: ReadonlySet<number> = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 export const MAX_STAKE = 3;
@@ -140,7 +141,7 @@ export const ROULETTE: GameDef<RouletteState> = {
     'Pari gagnant : tu distribues ta mise + ton gain (1 sur rouge qui gagne = 2).',
     'Mise perdue : tu reçois ce que tu as perdu. Le zéro fait perdre les chances simples.',
   ],
-  min: 2, max: 6,
+  min: 2, max: MAX_PLAYERS,
   start(players, _teams, io) {
     const s: RouletteState = { players, spins: io.opts.rouletteSpins, spin: 0, phase: 'bet', deadline: null, bets: {}, result: null, history: [], chips: Object.fromEntries(players.map((p) => [p, 0])), last: {} };
     openBets(s, io);

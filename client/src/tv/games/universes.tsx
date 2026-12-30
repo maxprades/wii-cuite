@@ -1,3 +1,4 @@
+import { CROWDED } from '../playerColors.ts';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -287,7 +288,9 @@ const SCENES: Record<GameId, () => ReactNode> = { pyramide: Pyramide, pmu: Pmu, 
 export function Universe({ id, cast, children }: { id: GameId; cast: Cast[]; children?: ReactNode }) {
   const pal = PALETTES[id];
   const Scene = SCENES[id];
-  const spread = Math.min(4.2, 22 / Math.max(1, cast.length));
+  // Au-delà de 8 personnages : deux rangs, celui du fond sur une estrade et décalé d'une demi-place.
+  const front = cast.length > CROWDED ? Math.ceil(cast.length / 2) : cast.length;
+  const spread = Math.min(4.2, 22 / Math.max(1, front));
   return (
     <>
       <color attach="background" args={[pal.sky]} />
@@ -296,9 +299,11 @@ export function Universe({ id, cast, children }: { id: GameId; cast: Cast[]; chi
       <directionalLight position={[8, 16, 10]} intensity={pal.sunI} color={pal.sun} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-25} shadow-camera-right={25} shadow-camera-top={20} shadow-camera-bottom={-10} />
       <Scene />
       {cast.map((c, i) => {
-        const x = (i - (cast.length - 1) / 2) * spread;
+        const back = i >= front;
+        const x = (back ? i - front - (cast.length - front - 1) / 2 : i - (front - 1) / 2) * spread;
         return (
-          <G key={c.id} p={[x, 0, 2 - Math.abs(x) * 0.12]} r={[0, -x * 0.03, 0]} s={1.25}>
+          <G key={c.id} p={[x, back ? 1.3 : 0, (back ? -0.4 : 2) - Math.abs(x) * 0.12]} r={[0, -x * 0.03, 0]} s={1.25}>
+            {back && <Cyl p={[0, -0.52, 0]} s={[0.8, 1.04, 0.8]} c={pal.fog} />}
             {c.highlight && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}><ringGeometry args={[0.6, 0.85, 28]} /><meshBasicMaterial color="#ffe14d" /></mesh>}
             <Avatar3D id={c.avatarId} anim={reduceMotion ? 'still' : c.anim} seed={i} />
           </G>

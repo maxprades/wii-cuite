@@ -10,6 +10,7 @@
  */
 import { JAMAIS_BANK, JAMAIS_HARD_BANK } from '../content/banks/jamais.ts';
 import { drawFresh, fail, type GameDef, type GameIO } from './framework.ts';
+import { MAX_PLAYERS } from '../protocol.ts';
 
 export const JAMAIS_AMOUNT = 2;
 const VOTE_MS = 25_000;
@@ -73,7 +74,7 @@ export const JAMAIS: GameDef<JamaisState> = {
     'Les deux groupes sont révélés, puis la roulette désigne Déjà ou Jamais : plus un groupe est nombreux, plus sa part est grande.',
     `Chaque membre du groupe désigné reçoit ${JAMAIS_AMOUNT}.`,
   ],
-  min: 2, max: 6,
+  min: 2, max: MAX_PLAYERS,
   start(players, _teams, io) {
     // Banque hard d'abord ; la banque douce ne complète que si la hard est épuisée pour la soirée.
     const seen = io.seen('jamais');

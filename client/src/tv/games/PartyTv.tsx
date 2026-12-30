@@ -34,7 +34,7 @@ function JamaisView({ room, view, now }: TvGameProps) {
             {v.groups.deja.length ? <Faces room={room} ids={v.groups.deja} size={56} mood={v.target === 'deja' ? 'sad' : 'happy'} /> : <p className="muted">Personne</p>}
           </div>
           {(v.phase === 'spin' || v.phase === 'result') && (
-            <SpinWheel labels={labels} colors={wheelColors} target={spinIdx} size={300} spinMs={3800} fontSize={14} />
+            <SpinWheel labels={labels} colors={wheelColors} target={spinIdx} size={300} spinMs={3800} fontSize={labels.length > 8 ? 9 : 14} />
           )}
           <div className={`panel gs-group jamais ${v.target === 'jamais' ? 'hit' : v.target ? 'safe' : ''}`}>
             <h3>Jamais</h3>
@@ -66,7 +66,7 @@ export const JAMAIS_TV: TvGameDef = {
 /* ---------------- L'Imposteur ---------------- */
 
 interface ImpView {
-  phase: 'word' | 'clues' | 'vote' | 'reveal' | 'result' | 'done'; round: number; rounds: number; deadline: number | null; second: boolean;
+  phase: 'word' | 'clues' | 'vote' | 'reveal' | 'result' | 'done'; round: number; rounds: number; deadline: number | null; second: boolean; clueMs: number;
   order: string[]; speaker: number; candidates: string[]; voted: string[]; votes: Record<string, string | null> | null;
   reveal: { impostor: string; crowd: string; odd: string; caught: boolean; accused: string | null; tie: boolean } | null;
 }
@@ -74,7 +74,7 @@ interface ImpView {
 function ImpView({ room, view, now }: TvGameProps) {
   const v = view as ImpView;
   const order = room.board!.order;
-  const head = <div className="gs-qhead"><span className="gs-kicker">Manche {v.round + 1}/{v.rounds}{v.second ? ' · second tour entre ex æquo' : ''}</span>{(v.phase === 'clues' || v.phase === 'vote') && <GameTimer now={now} until={v.deadline} total={v.phase === 'vote' ? 45_000 : 25_000} />}</div>;
+  const head = <div className="gs-qhead"><span className="gs-kicker">Manche {v.round + 1}/{v.rounds}{v.second ? ' · second tour entre ex æquo' : ''}</span>{(v.phase === 'clues' || v.phase === 'vote') && <GameTimer now={now} until={v.deadline} total={v.phase === 'vote' ? 45_000 : v.clueMs} />}</div>;
   if (v.phase === 'word') return <div className="panel gs-center">{head}<h2>Regardez votre mot en secret…</h2><p className="gs-uni">Un passager du train a un mot légèrement différent. Il ne le sait peut-être pas.</p></div>;
   if (v.phase === 'clues') {
     return (

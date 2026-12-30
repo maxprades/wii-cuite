@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { getAvatar, type PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
 import { call, newActionId } from '../common/socket.ts';
+import { CROWDED } from './playerColors.ts';
 import { SettingsPanel } from './Settings.tsx';
 
 interface NetConfig { publicUrl: string | null; lanUrl: string | null }
@@ -29,6 +30,9 @@ function useJoinBase() {
   }, [cfg]);
 }
 
+/** Places affichées : toujours au moins une libre tant que la salle n'est pas pleine. */
+const placesFor = (players: number) => (players < 6 ? 6 : players < 8 ? 8 : players < 12 ? 12 : 15);
+
 export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => void }) {
   const join = useJoinBase();
   const url = join ? `${join.base}/j/${room.code}` : '';
@@ -40,6 +44,9 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
     QRCode.toDataURL(url, { margin: 1, width: 600, errorCorrectionLevel: 'M', color: { dark: '#1d2433', light: '#ffffff' } }).then(setQr);
   }, [url]);
 
+  // La grille grandit avec le monde : 6 places, puis 8, 12 et 15.
+  const places = Math.min(room.limits.max, placesFor(room.players.length));
+  const cols = places <= 6 ? 3 : places <= 12 ? 4 : 5;
   const ready = room.players.filter((p) => p.ready).length;
   const n = room.players.length;
   const humans = room.players.filter((p) => !p.bot).length;
@@ -70,7 +77,7 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
       </header>
 
       <section className="panel join-card">
-        <h2>Rejoindre la partie</h2>
+        <h2>Rejoindre la partie <small className="join-count">{n}/{room.limits.max}</small></h2>
         <div className="qr">{qr && <img src={qr} alt={`QR code vers ${url}`} />}</div>
         <div className="or">ou va sur <span className="url">{join ? `${join.base}/rejoindre` : '…'}</span> et tape :</div>
         <div className="room-code" aria-label={`Code de salle ${room.code}`}>{room.code.split('').map((c, i) => <span key={i}>{c}</span>)}</div>
@@ -80,8 +87,8 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
         {join?.mode === 'internet' && <div className="net-ok">Adresse publique HTTPS : Wi-Fi et 4G/5G acceptés.</div>}
       </section>
 
-      <section className="players">
-        {Array.from({ length: room.limits.max }, (_, i) => {
+      <section className={`players ${places > CROWDED ? 'crowd' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(places / cols)}, minmax(0, 1fr))` }}>
+        {Array.from({ length: places }, (_, i) => {
           const p = room.players[i];
           if (!p) {
             const canAdd = i === n && bots < 2;
@@ -97,7 +104,7 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
             <div key={p.id} className={`slot panel pop ${p.bot ? 'is-bot' : ''}`}>
               {p.bot ? <span className="bot-badge">🤖 Bot</span> : <span className={`dot ${p.connected ? '' : 'off'}`} title={p.connected ? 'Connecté' : 'Déconnecté'} />}
               <button className="kick" onClick={() => kick(p.id)} title={`Retirer ${p.name}`} aria-label={`Retirer ${p.name}`}>✕</button>
-              <AvatarThumb id={p.avatarId} size={150} mood={p.ready ? 'happy' : 'idle'} />
+              <AvatarThumb id={p.avatarId} size={places <= 6 ? 150 : places <= 8 ? 120 : 76} mood={p.ready ? 'happy' : 'idle'} />
               <div className="name">{p.name}</div>
               <div className="avname">{av?.nom}</div>
               <div className={`state ${p.ready ? 'ready' : ''}`}>{p.bot ? 'Joue tout seul' : p.ready ? 'Prêt !' : p.connected ? 'Se prépare…' : 'Hors ligne'}</div>

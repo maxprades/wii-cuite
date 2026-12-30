@@ -10,12 +10,12 @@ import { BoardScene, type Live } from './BoardScene.tsx';
 import { EffectPanel } from './EffectPanel.tsx';
 import { PATH_COLORS, tilePos } from './Tiles.tsx';
 import { TILE_COLORS } from './boardTextures.ts';
+import { CROWDED, PLAYER_COLORS as COLORS } from '../playerColors.ts';
 import { SelectRoulette } from '../games/SelectRoulette.tsx';
 import './board.css';
 
 const GameStage = lazy(() => import('../games/GameStage.tsx'));
 
-const COLORS = ['#e8453c', '#2e7de1', '#2fb456', '#f5b400', '#a55eea', '#ff7f50'];
 
 /** Annonce de la case d'arrivée, avant son effet. */
 const TILE_HINTS: Record<TileKind, string> = {
@@ -94,6 +94,8 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
   // Pendant l'animation, le classement garde la case de départ : on ne dévoile pas l'arrivée avant le pion.
   const shownTile = (id: string) => (board.step === 'move' && id === activeId && board.anim ? board.anim.path[0]! : board.pawns[id]!.tile);
   const ranking = [...board.order].sort((a, b) => DISTANCE_TO_FINISH[shownTile(a)]! - DISTANCE_TO_FINISH[shownTile(b)]!);
+  // Attroupement sur une case : seules l'étiquette du joueur actif et le classement disent qui est qui.
+  const packed = (id: string) => board.order.filter((o) => board.pawns[o]!.tile === board.pawns[id]!.tile).length > 4;
   const landedTile = board.landed ? BOARD.tiles[board.landed.tile]! : null;
 
   if (board.step === 'minigame' && board.game && board.game.phase !== 'select') {
@@ -103,7 +105,7 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
   return (
     <div className="stage board-stage">
       {board.step === 'minigame' && board.game?.phase === 'select' && <SelectRoulette room={room} />}
-      <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 40, 60], fov: 42, near: 0.5, far: 400 }} gl={{ antialias: true }}>
+      <Canvas shadows dpr={[1, board.order.length > CROWDED ? 1.5 : 2]} camera={{ position: [0, 40, 60], fov: 42, near: 0.5, far: 400 }} gl={{ antialias: true }}>
         <BoardScene live={live} players={room.players} colors={colors} anchor={anchorFor} />
         <ForkAnchors board={board} anchors={anchors} />
         <Projector anchors={anchors} />
@@ -111,7 +113,7 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
 
       <div className="labels">
         {board.order.map((id) => (
-          <Tag key={id} id={id} anchors={anchors} color={colors[id]} className={id === activeId && board.step !== 'intro' ? 'active' : ''}>
+          <Tag key={id} id={id} anchors={anchors} color={colors[id]} className={id === activeId && board.step !== 'intro' ? 'active' : packed(id) ? 'packed' : ''}>
             <span className="n">{byId.get(id)?.name}</span>
           </Tag>
         ))}
@@ -138,7 +140,7 @@ export function BoardStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
         )}
       </div>
 
-      <aside className="standings panel">
+      <aside className={`standings panel ${ranking.length > CROWDED ? 'crowd' : ''}`}>
         {ranking.map((id, i) => {
           const p = byId.get(id)!;
           const tile = BOARD.tiles[shownTile(id)]!;

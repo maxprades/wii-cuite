@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { PublicRoom } from '@wii-cuite/shared';
+import { MAX_PLAYERS, MIN_PLAYERS, type PublicRoom } from '@wii-cuite/shared';
 import { call, getSocket } from '../common/socket.ts';
 import { Lobby } from './Lobby.tsx';
 import { OrderStage } from './OrderStage.tsx';
@@ -65,7 +65,7 @@ export default function TvApp() {
         <div className="tv-home">
           <div>
             <div className="logo"><span className="w">Wii</span><span className="c">Cuite</span></div>
-            <div className="tag">Le jeu de plateau de l’apéro · 2 à 6 joueurs</div>
+            <div className="tag">Le jeu de plateau de l’apéro · {MIN_PLAYERS} à {MAX_PLAYERS} joueurs</div>
             <button className="btn primary" onClick={create}>Créer une partie</button>
             {error && <p className="net-warning" style={{ marginTop: '1em' }}>{error}</p>}
           </div>

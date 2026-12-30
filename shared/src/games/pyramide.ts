@@ -14,6 +14,7 @@
  */
 import type { PlayingCard } from '../board/autoroute.ts';
 import { fail, shuffle, splitAmount, type GameDef, type GameIO } from './framework.ts';
+import { MAX_PLAYERS } from '../protocol.ts';
 
 export const PYRAMID_MIN_ROWS = 3;
 export const PYRAMID_MAX_ROWS = 9;
@@ -44,7 +45,12 @@ export interface PyramideState {
   splitOffset: number;
 }
 
-function clampRows(r: number) { return Math.max(PYRAMID_MIN_ROWS, Math.min(PYRAMID_MAX_ROWS, Math.round(r))); }
+/** Rangées jouées : le réglage, agrandi si besoin pour que chacun retourne au moins une carte. */
+export function pyramidRowsFor(setting: number, players: number): number {
+  let rows = Math.max(PYRAMID_MIN_ROWS, Math.min(PYRAMID_MAX_ROWS, Math.round(setting)));
+  while (rows < PYRAMID_MAX_ROWS && pyramidCards(rows) < players) rows++;
+  return rows;
+}
 
 function setActive(s: PyramideState) {
   if (s.teams) {
@@ -96,9 +102,9 @@ export const PYRAMIDE: GameDef<PyramideState> = {
     'Juste : la valeur de la rangée s’ajoute au cumul, transmis au suivant.',
     'Faux : tu reçois le cumul + la valeur de ta rangée, et le cumul repart à zéro.',
   ],
-  min: 2, max: 6, teamable: true,
+  min: 2, max: MAX_PLAYERS, teamable: true,
   start(players, teams, io) {
-    const rows = clampRows(io.opts.pyramidRows);
+    const rows = pyramidRowsFor(io.opts.pyramidRows, players.length);
     const deck: PlayingCard[] = [];
     for (let su = 0; su < 4; su++) for (let r = 2; r <= 14; r++) deck.push({ rank: r, suit: su as 0 | 1 | 2 | 3 });
     const cards = shuffle(deck, io.rng);

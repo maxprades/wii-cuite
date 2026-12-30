@@ -138,3 +138,20 @@
 .mys-chests { display: flex; gap: 1.4em; margin-top: 1em; }
 .traffic.big i { width: 5.5em; height: 5.5em; }
 @media (prefers-reduced-motion: reduce) { .mys-bang { animation: none; } }
+
+/* ---------- Plateau à plus de 8 joueurs ---------- */
+.btag.packed { visibility: hidden; }
+.standings.crowd { gap: 0; padding: .35em; min-width: 14em; }
+.standings.crowd .row { padding: .05em .5em .05em .2em; gap: .35em; border-width: 2px; }
+.standings.crowd .rk { width: 1.5em; height: 1.5em; font-size: .85em; }
+.standings.crowd .avatar-thumb, .standings.crowd .avatar-thumb img { width: 30px !important; height: 30px !important; }
+.standings.crowd .info b { font-size: .92em; }
+.standings.crowd .info small { font-size: .68em; }
+.standings.crowd .pts { font-size: .75em; padding-left: .5em; }
+.fx-targets { flex-wrap: wrap; justify-content: center; }
+.mys-roster:has(> :nth-child(9)) { gap: .35em; }
+.mys-roster:has(> :nth-child(9)) .mys-p { min-width: 6.2em; padding: .15em .4em; }
+.mys-roster:has(> :nth-child(9)) .mys-p .avatar-thumb, .mys-roster:has(> :nth-child(9)) .mys-p .avatar-thumb img { width: 38px !important; height: 38px !important; }
+.mys-roster:has(> :nth-child(9)) .mys-p b { font-size: .85em; }
+.mys-roster:has(> :nth-child(9)) .mys-p.dice .two-dice > * { zoom: .62; }
+.mys-roster:has(> :nth-child(9)) .mys-p.dice .sum { font-size: 1.1em; }

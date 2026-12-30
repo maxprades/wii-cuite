@@ -137,3 +137,21 @@
 .high-contrast .panel { border-width: 4px; border-color: #000; }
 .high-contrast body, .high-contrast .stage { font-size: 1.12em; }
 .high-contrast .muted, .high-contrast small { color: #222 !important; }
+
+/* ---------- Salle nombreuse (plus de 8 joueurs) ---------- */
+.join-count { margin-left: .3em; font-size: .7em; color: #6a7a90; }
+.players.crowd { gap: .8em; }
+.players.crowd .slot { padding: .4em; gap: .1em; }
+.players.crowd .slot .name { font-size: 1.15em; }
+.players.crowd .slot .avname { display: none; }
+.players.crowd .slot .state { margin-top: .1em; font-size: .85em; padding: .1em .8em; }
+.players.crowd .slot.empty .n { font-size: 1.8em; }
+.players.crowd .slot.empty .add-bot { font-size: .8em; margin-top: .2em; }
+.labels.crowd .tag3d .n { font-size: 16px; padding: .1em .6em; }
+.labels.crowd .tag3d .s { font-size: 13px; margin-top: 1px; }
+.labels.crowd .tag3d .rank { width: 34px; height: 34px; line-height: 29px; font-size: 19px; border-width: 3px; margin-bottom: 2px; }
+.order-panel:has(li:nth-child(9)) li { font-size: 1.05em; }
+.pause-who.crowd { gap: .6em 1em; }
+.pause-who.crowd .pw .avatar-thumb, .pause-who.crowd .pw img { width: 46px !important; height: 46px !important; }
+.pause-who.crowd .pw b { font-size: 1em; }
+.pause-who.crowd .pw span { font-size: .85em; }

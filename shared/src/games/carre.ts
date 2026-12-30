@@ -20,11 +20,16 @@
  * résolues, cartes personnelles dévoilées), jamais avec une carte active.
  */
 import type { PlayingCard } from '../board/autoroute.ts';
-import { fail, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { CROWD, fail, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { MAX_PLAYERS } from '../protocol.ts';
 
 export const CARRE_MIN = 3;
 export const CARRE_MAX = 5;
 export const CARRE_HAND = 3;
+/** À plus de 6 joueurs : annonces retenues par carte (les plus rapides), pour garder un rythme de jeu. */
+export const CARRE_CROWD_CLAIMS = 3;
+/** Cartes gardées en pioche pour remplacer celles qui sont dévoilées. */
+const CARRE_SPARE = 8;
 const ANNOUNCE_MS = 14_000;
 const DECIDE_MS = 20_000;
 const FLIP_MS = 2600;
@@ -67,8 +72,12 @@ export interface CarreState {
 }
 
 export const clampSize = (n: number) => Math.max(CARRE_MIN, Math.min(CARRE_MAX, Math.round(n)));
-/** Cartes nécessaires : grille + mains (52 cartes suffisent jusqu'à 5 × 5 et 6 joueurs). */
+/** Cartes nécessaires : grille + mains. */
 export const carreCardsNeeded = (size: number, players: number) => size * size + players * CARRE_HAND;
+/** Paquets de 52 cartes mélangés ensemble (un seul suffit jusqu'à 5 × 5 et 6 joueurs). */
+export const carreDecks = (size: number, players: number) => Math.ceil((carreCardsNeeded(size, players) + CARRE_SPARE) / 52);
+/** Annonces possibles par carte commune. */
+export const carreMaxClaims = (players: number) => (players > CROWD ? CARRE_CROWD_CLAIMS : players);
 
 function draw(s: CarreState, rng: GameIO['rng']): PlayingCard {
   if (s.deck.length === 0) {
@@ -134,14 +143,14 @@ export const CARRE: GameDef<CarreState> = {
     'À chaque carte du Carré, annonce que tu as la même valeur et désigne quelqu’un. Tu peux bluffer.',
     'La cible choisit « Je te crois » (elle reçoit la valeur de la rangée) ou « Menteur ! ».',
     'Contesté : si l’annonce était vraie la cible reçoit, sinon c’est le menteur.',
+    `À plus de ${CROWD} joueurs : seules les ${CARRE_CROWD_CLAIMS} premières annonces comptent à chaque carte.`,
   ],
-  min: 2, max: 6,
+  min: 2, max: MAX_PLAYERS,
   start(players, _teams, io) {
     const size = clampSize(io.opts.carreSize);
     const deck: PlayingCard[] = [];
-    for (let su = 0; su < 4; su++) for (let r = 2; r <= 14; r++) deck.push({ rank: r, suit: su as 0 | 1 | 2 | 3 });
+    for (let d = 0; d < carreDecks(size, players.length); d++) for (let su = 0; su < 4; su++) for (let r = 2; r <= 14; r++) deck.push({ rank: r, suit: su as 0 | 1 | 2 | 3 });
     const cards = shuffle(deck, io.rng);
-    if (carreCardsNeeded(size, players.length) > cards.length) fail('Pas assez de cartes pour ce Carré.');
     const grid: CarreCell[] = [];
     for (let row = 0; row < size; row++) for (let col = 0; col < size; col++) grid.push({ card: cards.pop()!, value: row + 1, open: false });
     const hands: Record<string, PlayingCard[]> = {};
@@ -185,7 +194,7 @@ export const CARRE: GameDef<CarreState> = {
         s.claims.push({ by: playerId, target, slot });
         s.claims.sort((a, b) => s.players.indexOf(a.by) - s.players.indexOf(b.by));
       }
-      if (s.players.every((p) => s.answered.includes(p) || !io.online(p))) { s.qi = 0; openDecide(s, io); }
+      if (s.claims.length >= carreMaxClaims(s.players.length) || s.players.every((p) => s.answered.includes(p) || !io.online(p))) { s.qi = 0; openDecide(s, io); }
       return;
     }
     if (s.phase === 'decide') {

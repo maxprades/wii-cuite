@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Room, RoomRegistry } from '../src/room.ts';
 import { scriptedRng } from './helpers.ts';
+import { AVATARS, MAX_PLAYERS } from '@wii-cuite/shared';
 
 const AV = ['petit-patron', 'humain-grenouille', 'pigeon-boxeur', 'chat-agent-secret', 'loutre-championne', 'mouton-pdg', 'requin-timide'];
 
@@ -12,9 +13,11 @@ function lobby(n: number, dice: number[] = []) {
 }
 
 describe('salle', () => {
-  it('accepte 6 joueurs et refuse le septième', () => {
-    const { room } = lobby(6);
-    expect(() => room.join('Septième', AV[6]!)).toThrow(/complète/);
+  it('accepte 15 joueurs et refuse le seizième', () => {
+    expect(MAX_PLAYERS).toBe(15);
+    const room = new Room('ABCD', scriptedRng([]));
+    for (let i = 0; i < 15; i++) room.join(`Joueur ${i + 1}`, AVATARS[i]!.id);
+    expect(() => room.join('Seizième', AVATARS[15]!.id)).toThrow(/complète \(15/);
   });
 
   it('refuse un pseudo ou un avatar déjà pris', () => {

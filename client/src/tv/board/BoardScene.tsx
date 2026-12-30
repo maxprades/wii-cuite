@@ -72,9 +72,13 @@ export function pawnPlace(b: PublicBoard, playerId: string, t: number, out: THRE
   const here = b.order.filter((id) => (b.pawns[id]?.tile ?? BOARD.start) === tile && !(b.order[b.current] === id && b.anim));
   if (here.length > 1) {
     const i = here.indexOf(playerId);
-    const a = (i / here.length) * Math.PI * 2;
-    out.x += Math.sin(a) * 0.55;
-    out.z += Math.cos(a) * 0.55;
+    // Jusqu'à 6 pions : un cercle. Au-delà : deux cercles concentriques (10 dehors, 5 dedans à 15 joueurs).
+    const outer = here.length <= 6 ? here.length : Math.ceil((here.length * 2) / 3);
+    const inside = i >= outer;
+    const a = inside ? ((i - outer + 0.5) / (here.length - outer)) * Math.PI * 2 : (i / outer) * Math.PI * 2;
+    const r = here.length <= 6 ? 0.55 : inside ? 0.52 : 1.2;
+    out.x += Math.sin(a) * r;
+    out.z += Math.cos(a) * r;
   }
   return { facing: null, moving: false };
 }

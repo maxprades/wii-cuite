@@ -10,10 +10,13 @@
  * Les auteurs ne sont jamais publiés avant le verdict.
  */
 import { TRIBUNAL_ANSWERS, TRIBUNAL_PROMPTS } from '../content/banks/tribunal.ts';
-import { drawFresh, fail, isBot, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { CROWD, drawFresh, fail, isBot, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { MAX_PLAYERS } from '../protocol.ts';
 
 export const TRIBUNAL_AMOUNT = 2;
 export const TRIBUNAL_HAND = 7;
+/** À plus de 6 joueurs : nombre d'audiences (les juges sont tirés au sort), sinon chacun juge. */
+export const TRIBUNAL_CROWD_ROUNDS = 6;
 const PROMPT_MS = 3500;
 const PICK_MS = 60_000;
 const JUDGE_MS = 75_000;
@@ -23,6 +26,8 @@ const BOT_DELAY_MS = 1200;
 
 export interface TribunalState {
   humans: string[];
+  /** Ordre des juges (humains seulement). */
+  judges: string[];
   players: string[];
   rounds: number;
   round: number;
@@ -54,10 +59,10 @@ function refill(s: TribunalState, io: GameIO) {
 }
 
 /** Juges : les humains seulement (les bots du salon posent des cartes mais ne jugent pas). */
-const judges = (s: TribunalState) => s.humans.filter((h) => !isBot(h));
+const judgesOf = (s: TribunalState) => s.judges ?? s.humans.filter((h) => !isBot(h));
 
 function startRound(s: TribunalState, io: GameIO) {
-  const j = judges(s);
+  const j = judgesOf(s);
   s.judge = j[s.round % j.length]!;
   s.phase = 'prompt';
   s.submitted = {};
@@ -107,16 +112,18 @@ export const TRIBUNAL: GameDef<TribunalState> = {
     'Le juge choisit sa préférée parmi les réponses anonymes.',
     `L’auteur de la réponse choisie distribue ${TRIBUNAL_AMOUNT}.`,
   ],
-  min: 2, max: 6,
+  min: 2, max: MAX_PLAYERS,
   start(humans, _teams, io) {
     const bots = Array.from({ length: tribunalBots(humans.length) }, (_, i) => `bot:${i}`);
     const players = [...humans, ...bots];
-    const real = humans.filter((h) => !isBot(h)).length;
-    const rounds = real < 4 ? real * 2 : real;
+    const real = humans.filter((h) => !isBot(h));
+    const crowd = real.length > CROWD;
+    const judges = crowd ? shuffle(real, io.rng) : real;
+    const rounds = real.length < 4 ? real.length * 2 : crowd ? TRIBUNAL_CROWD_ROUNDS : real.length;
     const prompts = drawFresh(TRIBUNAL_PROMPTS, rounds, io.seen('tribunal-q'), io.rng).map((p) => ({ id: p.id, text: p.text }));
     const deck = shuffle(TRIBUNAL_ANSWERS.map((a) => a.id), io.rng);
     const s: TribunalState = {
-      humans, players, rounds: prompts.length, round: 0, prompts, deck, discard: [],
+      humans, judges, players, rounds: prompts.length, round: 0, prompts, deck, discard: [],
       hands: Object.fromEntries(players.map((p) => [p, []])), judge: humans[0]!, phase: 'prompt', deadline: null, botAt: null,
       submitted: {}, shown: [], winner: null, scores: Object.fromEntries(players.map((p) => [p, 0])),
     };

@@ -3,9 +3,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getAvatar, type PublicPlayer, type PublicRoom } from '@wii-cuite/shared';
 import { Avatar3D } from '../common/avatar3d/Avatar3D.tsx';
+import { CROWDED, PLAYER_COLORS as COLORS } from './playerColors.ts';
 import { dieQuaternion, makeBark, makeDieFaces, makeGrass, makeSand, makeStone } from './textures.ts';
 
-const COLORS = ['#e8453c', '#2e7de1', '#2fb456', '#f5b400', '#a55eea', '#ff7f50'];
 const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -53,8 +53,8 @@ export function OrderStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
 
   let sub = 'Lancez le dé sur vos téléphones !';
   if (done) sub = `${byId.get(order.result![0]!)?.name} commence la partie !`;
-  else if (order.round > 1) sub = `Égalité ! ${tieGroups.map(names).join(' / ')} relance${pending.length > 1 ? 'nt' : ''}`;
-  else if (pending.length && pending.length < order.rollers.length) sub = `On attend ${names(pending)}…`;
+  else if (order.round > 1) sub = tieGroups.flat().length > 6 ? `Égalité ! ${pending.length} joueurs relancent` : `Égalité ! ${tieGroups.map(names).join(' / ')} relance${pending.length > 1 ? 'nt' : ''}`;
+  else if (pending.length && pending.length < order.rollers.length) sub = pending.length > 5 ? `On attend encore ${pending.length} joueurs…` : `On attend ${names(pending)}…`;
 
   const anchors = useRef<Anchors>(new Map()).current;
   const order0 = room.order!;
@@ -69,7 +69,7 @@ export function OrderStage({ room, onNewGame }: { room: PublicRoom; onNewGame: (
           <LabelProjector />
         </AnchorCtx.Provider>
       </Canvas>
-      <div className="labels">
+      <div className={`labels ${room.players.length > CROWDED ? 'crowd' : ''}`}>
         {room.players.map((p, i) => {
           const st = spotStatus(room, p);
           const rank = rankOf(p.id);
@@ -123,11 +123,14 @@ function Scene({ room }: { room: PublicRoom }) {
   const order = room.order!;
   const n = players.length;
   const spots = useMemo(() => {
-    const span = Math.min(Math.PI * 0.75, 0.34 * (n - 1) + 0.0001);
-    return players.map((_, i) => {
-      const a = n === 1 ? 0 : -span / 2 + (span * i) / (n - 1);
-      return new THREE.Vector3(Math.sin(a) * 9, 0, -Math.cos(a) * 9 + 9);
-    });
+    // Jusqu'à 8 : un seul arc. Au-delà : deux arcs, celui du fond surélevé et décalé.
+    const back = n > CROWDED ? Math.ceil(n / 2) : 0;
+    const arc = (count: number, i: number, radius: number, y: number, z: number, step: number) => {
+      const span = Math.min(Math.PI * 0.75, step * (count - 1) + 0.0001);
+      const a = count === 1 ? 0 : -span / 2 + (span * i) / (count - 1);
+      return new THREE.Vector3(Math.sin(a) * radius, y, -Math.cos(a) * radius + z);
+    };
+    return players.map((_, i) => (i < back ? arc(back, i, 15, 3.4, 10.5, 0.225) : arc(n - back, i - back, 9, 0, back ? 11 : 9, back ? 0.4 : 0.34)));
   }, [n]);
   const lastValue = (id: string) => {
     const h = order.history.filter((x) => x.playerId === id);
@@ -141,7 +144,7 @@ function Scene({ room }: { room: PublicRoom }) {
       <fog attach="fog" args={['#bfe9ff', 40, 120]} />
       <hemisphereLight args={['#dff4ff', '#e2c27a', 0.9]} />
       <directionalLight position={[12, 20, 10]} intensity={2.1} color="#fff3d6" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18} />
-      <CameraRig done={room.phase === 'order-done'} />
+      <CameraRig done={room.phase === 'order-done'} crowd={n > CROWDED} />
       <Island />
       {players.map((p, i) => {
         const lv = lastValue(p.id);
@@ -156,12 +159,14 @@ function Scene({ room }: { room: PublicRoom }) {
   );
 }
 
-function CameraRig({ done }: { done: boolean }) {
+function CameraRig({ done, crowd }: { done: boolean; crowd: boolean }) {
   useFrame(({ camera, clock }) => {
     const t = reduceMotion ? 0 : clock.getElapsedTime();
     const target = done ? new THREE.Vector3(Math.sin(t * 0.15) * 2.5, 6.8, 16.5) : new THREE.Vector3(Math.sin(t * 0.12) * 3, 9 + Math.sin(t * 0.2) * 0.4, 19);
+    // Deux arcs de joueurs : on recule et on vise plus haut, pour garder tout le monde et tous les dés à l'écran.
+    if (crowd) target.set(target.x * 0.5, done ? 11.5 : 12.5, done ? 27 : 28.5);
     camera.position.lerp(target, 0.03);
-    camera.lookAt(0, 2.2, 3);
+    camera.lookAt(0, crowd ? (done ? 3 : 4.6) : 2.2, crowd ? 0 : 3);
   });
   return null;
 }
@@ -275,8 +280,8 @@ function PlayerSpot({ player, pos, awaiting, roll, rollCount, rank, done, color 
   });
   return (
     <group position={pos}>
-      <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.35, 1.55, 1.1, 20]} />
+      <mesh position={[0, 0.55 - pos.y / 2, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.35, 1.55, 1.1 + pos.y, 20]} />
         <meshStandardMaterial map={stone} roughness={0.9} />
       </mesh>
       <mesh position={[0, 1.12, 0]} receiveShadow>

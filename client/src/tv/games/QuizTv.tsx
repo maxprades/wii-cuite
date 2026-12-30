@@ -1,6 +1,7 @@
 import { CHOICE_STYLE } from '../../common/effectUi.tsx';
 import { AvatarThumb } from '../../common/AvatarThumb.tsx';
 import { avatarOf, nameOf } from '../../common/gameNet.ts';
+import { CROWDED } from '../playerColors.ts';
 import { defaultCast, GameTimer, ScoreBoard, TeamsLine, type TvGameDef, type TvGameProps } from './GameStage.tsx';
 
 const SHAPES = ['▲', '◆', '●', '■'];
@@ -18,6 +19,10 @@ interface QuizView {
 function View({ room, game, view, now }: TvGameProps) {
   const v = view as QuizView;
   const order = room.board!.order;
+  const crowd = order.length > CROWDED;
+  const gain = (id: string) => (v.reveal!.gains[id] ? `+${v.reveal!.gains[id]}` : v.reveal!.answers[id] === null ? '—' : '1 🍺');
+  const tone = (id: string) => (v.reveal!.gains[id] ? 'ok' : v.reveal!.answers[id] === null ? '' : 'ko');
+  const solo = !(game.mode === 'equipes' && game.teams);
   if (v.phase === 'ready' || !v.question) {
     return <div className="panel gs-center"><div className="gs-kicker">Question {v.i + 1} sur {v.n}</div><h2>Attention…</h2></div>;
   }
@@ -47,12 +52,12 @@ function View({ room, game, view, now }: TvGameProps) {
             {order.map((id) => <span key={id} className={v.answered.includes(id) ? 'ok' : ''}><AvatarThumb id={avatarOf(room, id)} size={40} mood={v.answered.includes(id) ? 'happy' : 'still'} />{nameOf(room, id)}</span>)}
           </div>
         )}
-        {v.reveal && (
+        {v.reveal && !(crowd && solo) && (
           <div className="gs-gains">
-            {order.map((id) => <span key={id} className={v.reveal!.gains[id] ? 'ok' : v.reveal!.answers[id] === null ? '' : 'ko'}>{nameOf(room, id)} <b>{v.reveal!.gains[id] ? `+${v.reveal!.gains[id]}` : v.reveal!.answers[id] === null ? '—' : '1 🍺'}</b></span>)}
+            {order.map((id) => <span key={id} className={tone(id)}>{nameOf(room, id)} <b>{gain(id)}</b></span>)}
           </div>
         )}
-        {game.mode === 'equipes' && game.teams ? <TeamsLine room={room} teams={game.teams} scores={v.teams?.map((t) => t.score)} /> : <ScoreBoard room={room} scores={v.scores} />}
+        {game.mode === 'equipes' && game.teams ? <TeamsLine room={room} teams={game.teams} scores={v.teams?.map((t) => t.score)} /> : <ScoreBoard room={room} scores={v.scores} note={crowd && v.reveal ? (id) => <em className={`gs-note ${tone(id)}`}>{gain(id)}</em> : undefined} />}
       </div>
     </div>
   );

@@ -86,9 +86,19 @@ test('deux humains + deux bots, du salon au Quiz', async ({ browser }) => {
   const demo = mac.getByLabel('Démo case');
   const skip = mac.getByRole('button', { name: /Passer/ });
   let botShot = false;
+  // Le bot lance vite : en rendu logiciel, une lecture toutes les 500 ms peut rater son tour. La page le note elle-même.
+  await mac.evaluate(() => {
+    const w = window as unknown as { botRolled?: boolean };
+    const look = () => {
+      if (document.querySelector('.standings .row.on .bot-tag') && document.querySelector('.hint-card')?.textContent?.includes('secoue le dé')) w.botRolled = true;
+    };
+    look();
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  const botRolled = () => mac.evaluate(() => (window as unknown as { botRolled?: boolean }).botRolled === true);
   for (let i = 0; i < 120 && !(botShot && await demo.isEnabled()); i++) {
     const botTurn = (await mac.locator('.standings .row.on .bot-tag').count()) > 0;
-    if (botTurn && !botShot && await mac.getByText('secoue le dé').isVisible()) {
+    if (!botShot && await botRolled()) {
       await mac.screenshot({ path: `${SHOTS}/4-mac-tour-du-bot.png` });
       await max.screenshot({ path: `${SHOTS}/5-tel-tour-du-bot.png` });
       botShot = true;
