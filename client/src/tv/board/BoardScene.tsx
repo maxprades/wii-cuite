@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BOARD, type PublicBoard, type PublicPlayer } from '@wii-cuite/shared';
 import { Island, occlusion, reduceMotion } from './Island.tsx';
 import { Tiles, tilePos } from './Tiles.tsx';
+import { Critters } from './Critters.tsx';
 import { Avatar3D, type AvatarAnim } from '../../common/avatar3d/Avatar3D.tsx';
 import { dieQuaternion, makeDieFaces } from '../textures.ts';
 
@@ -268,6 +269,7 @@ export function BoardScene({ live, players, colors, anchor }: {
         <Pawn key={p.id} player={p} color={colors[p.id]!} live={live} anchor={anchor(p.id)} />
       ))}
       <BoardDie live={live} />
+      <Critters live={live} />
     </>
   );
 }

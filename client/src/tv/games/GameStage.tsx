@@ -6,6 +6,7 @@ import { useServerNow } from '../../common/effectUi.tsx';
 import { avatarOf, nameOf, type GamePub } from '../../common/gameNet.ts';
 import { CROWDED } from '../playerColors.ts';
 import { Universe, type Cast } from './universes.tsx';
+import type { Fx } from './kit.tsx';
 import { GAME_META } from './meta.ts';
 import { TV_GAMES } from './index.tsx';
 import './games.css';
@@ -21,6 +22,8 @@ export interface TvGameDef {
   View: ComponentType<TvGameProps>;
   /** Animation de chaque participant dans le décor (par défaut : attente). */
   cast?: (p: TvGameProps) => Cast[];
+  /** Ce que le décor doit jouer : tension et temps fort. */
+  fx?: (view: any) => Fx;
   /** Conclusion comique et classement. */
   End?: ComponentType<TvGameProps>;
   /** Éléments 3D propres au jeu (course, accessoires), dans le décor. */
@@ -67,7 +70,7 @@ export default function GameStage({ room }: { room: PublicRoom }) {
     <div className={`stage game-stage gstage-${game.id} ${cast.length > CROWDED ? 'crowd' : ''}`} style={{ ['--gc' as string]: meta.color }}>
       <Canvas shadows dpr={[1, cast.length > CROWDED ? 1.5 : 1.75]} camera={{ position: def?.camera ?? [0, 6, 17], fov: 42 }} gl={{ antialias: true }}>
         <CameraRig pos={def?.camera ?? [0, 6, 17]} />
-        <Universe id={game.id as GameId} cast={cast}>{def?.Scene && game.view && game.phase === 'play' ? <def.Scene {...props} /> : null}</Universe>
+        <Universe id={game.id as GameId} cast={cast} fx={def?.fx && game.view && game.phase === 'play' ? def.fx(game.view) : undefined}>{def?.Scene && game.view && game.phase === 'play' ? <def.Scene {...props} /> : null}</Universe>
       </Canvas>
       <div className="gs-title">
         <span className="gs-emoji">{meta.emoji}</span>

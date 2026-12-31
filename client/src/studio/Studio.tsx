@@ -1,14 +1,18 @@
 import { Canvas } from '@react-three/fiber';
-import { AVATARS } from '@wii-cuite/shared';
+import { AVATARS, type GameId } from '@wii-cuite/shared';
 import { Avatar3D, type AvatarAnim } from '../common/avatar3d/Avatar3D.tsx';
 import { Island } from '../tv/board/Island.tsx';
-import { Tiles } from '../tv/board/Tiles.tsx';
+import { Tiles, tilePos } from '../tv/board/Tiles.tsx';
+import { Critter, planRun, runLength, type CritterId } from '../tv/board/Critters.tsx';
+import { Universe } from '../tv/games/universes.tsx';
 
 /**
  * Atelier des personnages (outil de développement, /studio).
  * - /studio : les 30 personnages côte à côte, avec ?anim=walk|joy|…
  * - /studio?a=<id>&thumb=1 : portrait seul sur fond transparent, utilisé pour
  *   fabriquer les vignettes PNG des téléphones (scripts/thumbs.mjs).
+ * - /studio?animal=<id>&case=<n>[&p=0.5][&moque=1] : un animal de passage, figé, vu comme en jeu.
+ * - /studio?jeu=<id>[&n=4][&level=0..1][&event=1] : le décor d'un mini-jeu, sans les panneaux.
  */
 export default function Studio() {
   const q = new URLSearchParams(window.location.search);
@@ -30,6 +34,37 @@ export default function Studio() {
           <Island />
           <Tiles fork={null} />
         </Canvas>
+      </div>
+    );
+  }
+  const animal = q.get('animal') as CritterId | null;
+  if (animal) {
+    const tile = Number(q.get('case') ?? 4);
+    const run = planRun(animal, tile, q.has('moque'), 1);
+    const p = tilePos(tile);
+    // Même cadrage que CameraDirector pour le joueur actif.
+    const a = Math.atan2(p.x, p.z) - 0.25;
+    const cam: [number, number, number] = [p.x + Math.sin(a) * 11.5, p.y + 7.5, p.z + Math.cos(a) * 11.5];
+    return (
+      <div style={{ width: '100vw', height: '100vh' }} data-run={run ? 'oui' : 'non'}>
+        <Canvas shadows dpr={1} camera={{ position: cam, fov: 42, far: 400 }} onCreated={({ camera }) => camera.lookAt(p.x, p.y + 1.2, p.z)}>
+          <color attach="background" args={['#86d3fb']} />
+          <hemisphereLight args={['#e4f6ff', '#d9b46a', 0.95]} />
+          <directionalLight position={[30, 45, 25]} intensity={2.2} color="#fff3d6" />
+          <Island />
+          <Tiles fork={null} />
+          <group position={p} scale={0.62}><Avatar3D id="tonton-claquettes" anim="still" /></group>
+          {run && <Critter run={run} at={runLength(run) * Number(q.get('p') ?? 0.5)} />}
+        </Canvas>
+      </div>
+    );
+  }
+  const jeu = q.get('jeu') as GameId | null;
+  if (jeu) {
+    const cast = AVATARS.slice(0, Number(q.get('n') ?? 4)).map((av) => ({ id: av.id, avatarId: av.id, anim: 'idle' as const }));
+    return (
+      <div style={{ width: '100vw', height: '100vh' }}>
+        <Canvas shadows dpr={1} camera={{ position: jeu === 'pmu' ? [0, 9, 17] : [0, 6, 17], fov: 42 }} onCreated={({ camera }) => camera.lookAt(0, 3.2, -4)}><Universe id={jeu} cast={cast} fx={{ level: Number(q.get('level') ?? 0), event: q.has('event') }} /></Canvas>
       </div>
     );
   }

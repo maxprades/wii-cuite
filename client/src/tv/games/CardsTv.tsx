@@ -1,7 +1,7 @@
 import type { AvatarAnim } from '../../common/avatar3d/Avatar3D.tsx';
 import { PlayingCardView } from '../../common/effectUi.tsx';
 import { nameOf } from '../../common/gameNet.ts';
-import { defaultCast, GameTimer, ScoreBoard, TeamsLine, type TvGameDef, type TvGameProps } from './GameStage.tsx';
+import { defaultCast, GameTimer, ScoreBoard, type TvGameDef, type TvGameProps } from './GameStage.tsx';
 import { Faces } from './widgets.tsx';
 
 type Card = { rank: number; suit: number };
@@ -53,6 +53,7 @@ function NonView({ room, view, now }: TvGameProps) {
 
 export const NONANTE_TV: TvGameDef = {
   View: NonView,
+  fx: (v: NonView) => ({ level: Math.min(1, v.total / 99), event: v.phase === 'lost' }),
   End: ({ room, view }) => {
     const v = view as NonView;
     return <div className="panel g-end"><div className="gs-kicker">Surchauffe !</div><h2>{v.loser ? `${nameOf(room, v.loser.id)} a fait sauter les plombs de la centrale (${v.loser.penalty}).` : 'La centrale a tenu le coup.'}</h2></div>;
@@ -95,14 +96,13 @@ function PyrView({ room, game, view, now }: TvGameProps) {
         ))}
       </div>
       <div className="panel gs-side">
-        <div className="gs-qhead"><span className="gs-kicker">{v.phase === 'done' ? 'Pyramide terminée' : `Au tour de ${nameOf(room, v.active)}`}</span>{v.phase === 'choose' && <GameTimer now={now} until={v.deadline} total={45_000} />}</div>
+        <div className="gs-qhead"><span className="gs-kicker">{v.phase === 'done' ? 'Pyramide terminée' : `Au tour de ${nameOf(room, v.active)}${v.activeTeam === null ? '' : ` · équipe ${v.activeTeam === 0 ? 'Soleil' : 'Lune'}`}`}</span>{v.phase === 'choose' && <GameTimer now={now} until={v.deadline} total={45_000} />}</div>
         <div className="gs-cumul"><small>Cumul</small><b>{v.cumul}</b></div>
         {v.last && v.phase === 'reveal' && (
           <div className={`gs-pyrlast ${v.last.ok === false ? 'ko' : v.last.ok ? 'ok' : ''}`}>
             {v.last.guess === null ? `${nameOf(room, v.last.by)} absent : carte retournée sans annonce.` : v.last.ok ? `${nameOf(room, v.last.by)} annonce ${v.last.guess} : juste ! Cumul ${v.last.amount}.` : `${nameOf(room, v.last.by)} annonce ${v.last.guess} : raté ! ${game.mode === 'equipes' ? 'L’équipe reçoit' : 'Reçoit'} ${v.last.amount}.`}
           </div>
         )}
-        {game.mode === 'equipes' && game.teams ? <TeamsLine room={room} teams={game.teams} /> : <ScoreBoard room={room} scores={v.taken} unit="reçu(s)" title="Reçu pendant la Pyramide" />}
       </div>
     </div>
   );
@@ -110,6 +110,7 @@ function PyrView({ room, game, view, now }: TvGameProps) {
 
 export const PYRAMIDE_TV: TvGameDef = {
   View: PyrView,
+  fx: (v: PyrView) => ({ level: 0, event: v.phase === 'reveal' && v.last?.ok === false }),
   End: ({ room, view }) => <div className="panel g-end"><div className="gs-kicker">Le sphinx ricane</div><h2>Les momies rangent la pyramide. Les moins maudits :</h2><ScoreBoard room={room} scores={fewest((view as PyrView).taken)} unit="" title="Classement (moins reçu = mieux)" /></div>,
   cast: (p) => {
     const v = p.view as PyrView;
@@ -174,6 +175,7 @@ function CarView({ room, view, now }: TvGameProps) {
 
 export const CARRE_TV: TvGameDef = {
   View: CarView,
+  fx: (v: CarView) => ({ level: 0, event: v.phase === 'result' && v.result?.verdict === 'menteur' }),
   End: ({ room, view }) => <div className="panel g-end"><div className="gs-kicker">Les portes battantes claquent</div><h2>Fin du Carré : les tricheurs les plus discrets</h2><ScoreBoard room={room} scores={fewest((view as CarView).taken)} unit="" title="Classement (moins reçu = mieux)" /></div>,
   cast: (p) => {
     const v = p.view as CarView;

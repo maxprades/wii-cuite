@@ -58,6 +58,7 @@ function RouView({ room, view, now }: TvGameProps) {
 
 export const ROULETTE_TV: TvGameDef = {
   View: RouView,
+  fx: (v: RouView) => ({ level: v.phase === 'spin' ? 1 : 0, event: v.phase === 'payout' && Object.values(v.last ?? {}).some((l) => l.won > 0) }),
   camera: [0, 7, 18],
   End: ({ room, view }) => <div className="panel g-end"><div className="gs-kicker">Le casino ferme</div><h2>Le croupier compte les jetons imaginaires</h2><ScoreBoard room={room} scores={(view as RouView).chips} unit="jetons" /></div>,
   cast: (p) => {
@@ -90,6 +91,8 @@ const stepX = (k: number) => TRACK_X0 + ((TRACK_X1 - TRACK_X0) * k) / PMU_STEPS;
 function Horse({ lane, pos, winner, color, coat }: { lane: number; pos: number; winner: boolean; color: string; coat: string }) {
   const g = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
+  const dust = useRef<THREE.Group>(null);
+  const puff = useRef(0);
   useFrame((st, dt) => {
     if (!g.current || !body.current) return;
     const tx = stepX(pos);
@@ -99,9 +102,17 @@ function Horse({ lane, pos, winner, color, coat }: { lane: number; pos: number; 
     const t = st.clock.elapsedTime;
     body.current.position.y = moving ? Math.abs(Math.sin(t * 14)) * 0.3 : winner ? Math.abs(Math.sin(t * 6)) * 0.4 : 0;
     body.current.rotation.z = moving ? Math.sin(t * 14) * 0.08 : 0;
+    // Nuage de poussière derrière les sabots, tant que le cheval avance.
+    puff.current += ((moving && !reduceMotion ? 1 : 0) - puff.current) * Math.min(1, dt * 5);
+    dust.current?.children.forEach((c, i) => {
+      const k = (t * 1.6 + i / 5) % 1;
+      c.position.set(-0.8 - k * 1.5, 0.1 + k * 0.6, Math.sin(i * 3) * 0.2);
+      c.scale.setScalar(Math.max(0.001, puff.current * (0.12 + k * 0.28) * (k > 0.7 ? (1 - k) / 0.3 : 1)));
+    });
   });
   return (
     <group ref={g} position={[stepX(0), 3.45, -3.8 - lane * 1.15]}>
+      <group ref={dust}>{[0, 1, 2, 3, 4].map((i) => <Sph key={i} c="#e6d3a3" s={0.001} />)}</group>
       <group ref={body}>
         <Box p={[0, 0.75, 0]} s={[1.3, 0.55, 0.45]} c={coat} />
         <Box p={[0.75, 1.15, 0]} r={[0, 0, -0.7]} s={[0.35, 0.7, 0.3]} c={coat} />
@@ -171,6 +182,7 @@ function PmuView({ room, view, now }: TvGameProps) {
 
 export const PMU_TV: TvGameDef = {
   View: PmuView,
+  fx: (v: PmuView) => ({ level: v.phase === 'race' ? 1 : 0, event: v.winner !== null }),
   Scene: PmuScene,
   camera: [0, 9, 17],
   End: ({ room, view }) => <div className="panel g-end"><div className="gs-kicker">Le PMU ferme</div><h2>Le patron essuie le comptoir. Palmarès des turfistes :</h2><ScoreBoard room={room} scores={(view as PmuView).wins} unit="course(s)" /></div>,
