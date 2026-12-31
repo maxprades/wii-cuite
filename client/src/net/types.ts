@@ -30,5 +30,5 @@ export class Emitter {
 }
 
 /** Rythme des signes de vie d'un téléphone, et silence au bout duquel l'autre est jugé parti. */
-export const BEAT_MS = 4000;
+export const BEAT_MS = 3000;
 export const SILENCE_MS = 13_000;

@@ -80,7 +80,9 @@ export class PhoneSocket extends Emitter implements GameSocket {
 
   private tick() {
     const now = Date.now();
-    if (now - this.lastBeat > (this.connected ? BEAT_MS : 1000)) this.beat();
+    // Sans réponse au dernier signe de vie, on n'attend pas le suivant : le message a pu se perdre.
+    const answered = this.connected && this.lastRx >= this.lastBeat;
+    if (now - this.lastBeat > (answered ? BEAT_MS : 1000)) this.beat();
     for (const p of this.pending.values()) if (now - p.sentAt > RETRY_MS) this.flush(p);
     if (this.connected && now - this.lastRx > SILENCE_MS) { this.connected = false; this.fire('disconnect'); }
   }
