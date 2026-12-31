@@ -71,6 +71,6 @@ Puis lancer `npm test`.
 
 | Outil | Usage | Licence |
 |---|---|---|
-| cloudflared (Cloudflare Tunnel) | adresse HTTPS publique pour jouer en 4G/5G (`npm run internet`) | Apache 2.0, installé séparément par l'utilisateur |
+| Relais EMQX et HiveMQ | relais MQTT publics qui relient les téléphones au Mac | services gratuits sans garantie |
 
 Aucune ressource n'est chargée depuis Internet pendant une partie (pas de CDN, pas de police distante, pas d'API de langage).

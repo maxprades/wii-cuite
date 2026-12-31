@@ -1,46 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { getAvatar, type PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
+import { joinUrl } from '../common/links.ts';
 import { call, newActionId } from '../common/socket.ts';
 import { CROWDED } from './playerColors.ts';
 import { SettingsPanel } from './Settings.tsx';
-
-interface NetConfig { publicUrl: string | null; lanUrl: string | null }
-
-const isLocalHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
-
-/**
- * Adresse à encoder dans le QR code :
- * 1. PUBLIC_URL configurée côté serveur (tunnel HTTPS, hébergement) ;
- * 2. sinon l'adresse par laquelle le Mac a ouvert la page, si ce n'est pas localhost ;
- * 3. sinon l'adresse du Mac sur le Wi-Fi local (mode développement uniquement).
- */
-function useJoinBase() {
-  const [cfg, setCfg] = useState<NetConfig | null>(null);
-  useEffect(() => { fetch('/api/config').then((r) => r.json()).then(setCfg).catch(() => setCfg({ publicUrl: null, lanUrl: null })); }, []);
-  return useMemo(() => {
-    if (!cfg) return null;
-    if (cfg.publicUrl) return { base: cfg.publicUrl, mode: 'internet' as const };
-    const here = window.location;
-    if (!isLocalHost(here.hostname)) return { base: here.origin, mode: here.protocol === 'https:' ? ('internet' as const) : ('lan' as const) };
-    // En développement, Vite (5173) relaie le serveur : le téléphone doit viser le même port que le Mac.
-    const lan = cfg.lanUrl ? cfg.lanUrl.replace(/:\d+$/, `:${here.port || 80}`) : here.origin;
-    return { base: lan, mode: 'lan' as const };
-  }, [cfg]);
-}
 
 /** Places affichées : toujours au moins une libre tant que la salle n'est pas pleine. */
 const placesFor = (players: number) => (players < 6 ? 6 : players < 8 ? 8 : players < 12 ? 12 : 15);
 
 export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => void }) {
-  const join = useJoinBase();
-  const url = join ? `${join.base}/j/${room.code}` : '';
+  const url = joinUrl(room.code);
   const [qr, setQr] = useState('');
   const [startError, setStartError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   useEffect(() => {
-    if (!url) return;
     QRCode.toDataURL(url, { margin: 1, width: 600, errorCorrectionLevel: 'M', color: { dark: '#1d2433', light: '#ffffff' } }).then(setQr);
   }, [url]);
 
@@ -79,12 +54,9 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
       <section className="panel join-card">
         <h2>Rejoindre la partie <small className="join-count">{n}/{room.limits.max}</small></h2>
         <div className="qr">{qr && <img src={qr} alt={`QR code vers ${url}`} />}</div>
-        <div className="or">ou va sur <span className="url">{join ? `${join.base}/rejoindre` : '…'}</span> et tape :</div>
+        <div className="or">ou va sur <span className="url">{joinUrl().replace(/^https?:\/\/|\/$/g, '').split('/').map((part, i) => <span key={i}>{i > 0 && <><wbr />/</>}{part}</span>)}</span> et tape :</div>
         <div className="room-code" aria-label={`Code de salle ${room.code}`}>{room.code.split('').map((c, i) => <span key={i}>{c}</span>)}</div>
-        {join?.mode === 'lan' && (
-          <div className="net-warning">Mode Wi-Fi local : les téléphones doivent être sur le même Wi-Fi que le Mac. Pour jouer en 4G/5G, lance <code>npm run internet</code>.</div>
-        )}
-        {join?.mode === 'internet' && <div className="net-ok">Adresse publique HTTPS : Wi-Fi et 4G/5G acceptés.</div>}
+        <div className="net-ok">4G, 5G ou Wi-Fi : tous les téléphones passent, chacun sur son réseau.</div>
       </section>
 
       <section className={`players ${places > CROWDED ? 'crowd' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(places / cols)}, minmax(0, 1fr))` }}>

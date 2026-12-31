@@ -22,6 +22,7 @@ export default function TvApp() {
   const [room, setRoom] = useState<PublicRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(true);
+  const [taken, setTaken] = useState(false);
   useTvSounds(room);
 
   useEffect(() => {
@@ -29,8 +30,10 @@ export default function TvApp() {
     const onState = (r: PublicRoom) => setRoom((prev) => (prev && prev.code === r.code && prev.version > r.version ? prev : r));
     const onDisc = () => setConnected(false);
     s.on('room:state', onState);
+    const onTaken = () => setTaken(true);
     s.on('disconnect', onDisc);
-    return () => { s.off('room:state', onState); s.off('disconnect', onDisc); };
+    s.on('taken', onTaken);
+    return () => { s.off('room:state', onState); s.off('disconnect', onDisc); s.off('taken', onTaken); };
   }, []);
 
   // Rattachement automatique à la salle après un rechargement du Mac ou une coupure.
@@ -57,6 +60,14 @@ export default function TvApp() {
     setSession(sess);
   };
 
+  if (taken) {
+    return (
+      <div className="tv"><div className="tv-home"><div>
+        <div className="tag">Le jeu est ouvert dans un autre onglet</div>
+        <button className="btn primary" onClick={() => window.location.reload()}>Continuer la partie ici</button>
+      </div></div></div>
+    );
+  }
   if (session && !room) return <div className="tv"><div className="tv-home"><div className="tag">Connexion à la salle {session.code}…</div></div></div>;
   if (!session || !room) {
     return (
@@ -76,7 +87,7 @@ export default function TvApp() {
 
   return (
     <div className="tv">
-      {!connected && <div className="conn-lost">Connexion au serveur perdue… reconnexion en cours</div>}
+      {!connected && <div className="conn-lost">Connexion Internet perdue… la partie reprend dès son retour</div>}
       {room.phase === 'lobby' ? (
         <>
           <Clouds />

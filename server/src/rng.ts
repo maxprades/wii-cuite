@@ -1,5 +1,3 @@
-import { randomInt, randomBytes, randomUUID } from 'node:crypto';
-
 /** Source d'aléatoire injectable : crypto en production, déterministe dans les tests. */
 export interface Rng {
   int(minInclusive: number, maxExclusive: number): number;
@@ -8,9 +6,16 @@ export interface Rng {
 }
 
 export const cryptoRng: Rng = {
-  int: (min, max) => randomInt(min, max),
-  token: () => randomBytes(24).toString('base64url'),
-  id: () => randomUUID(),
+  // Web Crypto, présent dans Node comme dans le navigateur. Rejet des valeurs hautes : tirage sans biais.
+  int: (min, max) => {
+    const range = max - min;
+    const limit = Math.floor(2 ** 32 / range) * range;
+    const buf = new Uint32Array(1);
+    do crypto.getRandomValues(buf); while (buf[0]! >= limit);
+    return min + (buf[0]! % range);
+  },
+  token: () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join(''),
+  id: () => crypto.randomUUID(),
 };
 
 /**

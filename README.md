@@ -4,50 +4,27 @@ Jeu de plateau d'apéro pour 2 à 15 joueurs. Le **Mac** sert d'écran commun (t
 
 > État : **jeu complet** — île 3D, cases et mystères, 30 avatars 3D, neuf mini-jeux avec leurs contenus, réglages avant partie. Voir [PLAN.md](PLAN.md) pour le découpage, l'avancement et les limites connues.
 
-## Prérequis (Mac)
+## ▶️ Jouer
 
-- Node.js 22.12 ou plus récent : `brew install node`
-- Pour jouer en 4G/5G : `brew install cloudflared`
+### **[Ouvrir le jeu : maxprades.github.io/wii-cuite](https://maxprades.github.io/wii-cuite/)**
 
-```bash
-git clone https://github.com/maxprades/wii-cuite.git
-cd wii-cuite
-npm install
-```
+1. Ouvre ce lien sur le Mac (Chrome conseillé) et clique **Créer une partie**.
+2. Chacun scanne le QR code avec son téléphone. 4G, 5G, Wi-Fi : peu importe, chacun sur son réseau.
 
-## Lancer une partie
+Rien à installer, aucune commande. Garde l'onglet du Mac ouvert et visible pendant la partie : c'est lui qui la fait tourner. S'il est rechargé ou fermé par erreur, rouvre le lien : la partie reprend où elle en était, et les téléphones reviennent seuls.
 
-### Tout le monde sur le même Wi-Fi
+### Comment ça marche
 
-```bash
-npm start
-```
-
-Ouvre **http://localhost:3000** sur le Mac, clique **Créer une partie**. Le QR code contient l'adresse Wi-Fi du Mac (ex. `http://192.168.1.20:3000`).
-
-### Par Internet (téléphones en 4G/5G ou sur un autre réseau)
-
-```bash
-npm run internet
-```
-
-Le script ouvre un tunnel HTTPS public gratuit (Cloudflare, sans compte), démarre le serveur avec cette adresse dans `PUBLIC_URL` et ouvre le navigateur du Mac. Le QR code contient alors l'adresse `https://….trycloudflare.com` : n'importe quel téléphone avec Internet peut rejoindre. L'adresse change à chaque lancement.
-
-Autres solutions possibles : tout service qui expose `http://localhost:3000` en HTTPS **avec WebSocket** (ngrok, Tailscale Funnel, hébergement). Indique son adresse dans `PUBLIC_URL` (voir `.env.example`).
-
-### Détails réseau
-
-| Élément | Valeur |
-|---|---|
-| Port HTTP | `PORT`, 3000 par défaut |
-| Temps réel | Socket.IO sur `/socket.io/` (WebSocket, repli en long-polling), même origine que la page |
-| API | `GET /api/config` (adresse publique), `GET /api/health` |
-| Proxy | doit relayer les en-têtes `Upgrade`/`Connection` pour le WebSocket |
+- La page est un simple site GitHub Pages, republié à chaque changement de `main` (`.github/workflows/pages.yml`).
+- Les règles, les dés et la sauvegarde tournent **dans la page du Mac** (`client/src/net/host.ts`, sauvegarde dans le navigateur).
+- Les téléphones parlent au Mac par deux relais Internet publics et gratuits, utilisés en même temps (`client/.env.web`) : si l'un tombe, l'autre suffit. Les messages sont compressés et chiffrés avec une clé tirée du code de la salle.
+- Ces relais sont offerts sans garantie. S'ils venaient à fermer, il suffit d'en mettre d'autres dans `client/.env.web`.
+- `https://maxprades.github.io/wii-cuite/?demo` ajoute les boutons « Démo fiches » et « Démo case… » pour essayer une case ou un mini-jeu précis.
 
 ## Comment on joue (bloc 1)
 
 1. Le Mac crée la salle et affiche le QR code et un code de 4 lettres.
-2. Chaque téléphone scanne le QR code (ou va sur `/rejoindre` et tape le code), choisit un pseudo et un avatar, puis touche **Je suis prêt**.
+2. Chaque téléphone scanne le QR code (ou va sur `…/wii-cuite/rejoindre` et tape le code), choisit un pseudo et un avatar, puis touche **Je suis prêt**.
 3. Le Mac lance la partie dès que 2 à 15 joueurs sont prêts.
 4. Chacun lance son dé sur son téléphone ; le Mac montre les dés en 3D. Les ex æquo relancent entre eux jusqu'à établir l'ordre de passage.
 
@@ -68,9 +45,9 @@ Un téléphone rafraîchi ou mis en veille retrouve sa place automatiquement. Un
 - **Passer** traite uniquement l'étape qui bloque, écrite sous le bouton : fiche la plus ancienne, dé d'un joueur absent (tiré pour lui), choix de chemin bloqué (Chemin 1, le plus prudent), animation ou annonce écourtée, affichage de l'ordre ou survol de l'île. Un double clic ne passe jamais deux étapes.
 - **Fiches personnelles** : chaque attribution arrive sur le téléphone concerné (quantité, origine, motif, temps écoulé, **Valider** / **Passer**, fond rouge qui pulse doucement, désactivable). Une fiche à la fois ; la partie fait une pause générale jusqu'à ce que toutes les fiches du lot soient traitées. Valider et Passer ont exactement le même effet sur la partie.
 - **Réglage avant partie** (salon du Mac) : *Gorgées facultatives* avec un plafond de 1 à 10 par personne et par résolution, ou *Points seuls* (aucune fiche). Les points de jeu restent toujours comptés en entier (un gain de 108 reste 108 points, la fiche est plafonnée à 10).
-- **Sauvegarde** : chaque partie est enregistrée dans `.data/rooms/` (un fichier par salle, avec un court journal technique). Si le serveur s'arrête, relancez-le : le Mac et les téléphones se reconnectent seuls et la partie reprend où elle en était (le temps d'arrêt compte comme une pause). Les salles inactives expirent (2 h au salon, 12 h en partie).
+- **Sauvegarde** : la partie est enregistrée dans le navigateur du Mac à chaque changement. Si la page est fermée ou rechargée, elle reprend où elle en était (le temps d'arrêt compte comme une pause). Une salle inactive expire (2 h au salon, 12 h en partie).
 
-Pour essayer une case ou un mini-jeu précis sans attendre le dé, lancez le serveur avec `WII_DEMO=1` (par exemple `WII_DEMO=1 npm start`) : le Mac affiche **Démo fiches** et un menu **Démo case…** (piège, défis, hasard, Autoroute, chaque mystère, chaque mini-jeu, en solo ou en équipes).
+Pour essayer une case ou un mini-jeu précis sans attendre le dé, ajoute `?demo` à la fin de l'adresse : le Mac affiche **Démo fiches** et un menu **Démo case…** (piège, défis, hasard, Autoroute, chaque mystère, chaque mini-jeu, en solo ou en équipes).
 
 ## Les cases, les mystères et les mini-jeux
 
@@ -112,10 +89,14 @@ Quelques règles s'adaptent toutes seules pour garder du rythme (à 6 joueurs ou
 
 ## Développement
 
+Le serveur Node (Socket.IO) ne sert plus qu'au développement et aux tests ; il partage les mêmes règles que la page en ligne (`server/src/hub.ts`, `server/src/room.ts`).
+
 ```bash
+npm install
 npm run dev        # serveur (rechargement auto) + client Vite sur http://localhost:5173
 npm test           # tests de règles et test Socket.IO Mac + 15 téléphones
 npm run typecheck  # vérification TypeScript
+npm run build:web && npm run e2e:web   # la vraie page en ligne, avec un relais local
 npm run e2e        # navigateurs indépendants : connexion à 6, partie complète sur l'île, moteur commun, cases, mystères, neuf mini-jeux
 ```
 
@@ -131,9 +112,10 @@ shared/   règles pures, catalogue des 30 avatars, schémas zod et contrats d'é
           engine/ : points, fiches d'attribution et plafond
           games/ : moteur des mini-jeux (session, sélection, distributions) et les neuf jeux
           content/ : banques de textes (quiz, affirmations, paires, Tribunal, cartes)
-server/   Express + Socket.IO : salles, autorité des règles, aléatoire, reconnexion,
-          pause / Passer, sauvegarde des parties sur disque (store.ts)
-client/   Vite + React : écran Mac (src/tv, scène 3D React Three Fiber) et téléphone (src/phone, sans 3D)
+server/   salles, autorité des règles, aléatoire, reconnexion, pause / Passer (hub.ts, room.ts :
+          utilisés aussi dans la page du Mac) ; Express + Socket.IO pour le développement
+client/   src/net : le Mac hôte, les téléphones et les relais Internet
+          Vite + React : écran Mac (src/tv, scène 3D React Three Fiber) et téléphone (src/phone, sans 3D)
           src/common/avatar3d : les 30 personnages 3D ; src/tv/games : décors et écrans Mac des mini-jeux
           /studio : galerie des avatars et de leurs animations (outil de développement)
 e2e/      parcours Playwright multi-navigateurs
@@ -141,7 +123,7 @@ e2e/      parcours Playwright multi-navigateurs
 
 ## Recette sur du vrai matériel (à faire par un humain)
 
-1. Mac en Wi-Fi : `npm run internet`, puis **Créer une partie**.
+1. Sur le Mac, ouvrir le lien du jeu, puis **Créer une partie**.
 2. Téléphone 1 en **4G/5G (Wi-Fi coupé)** : scanner le QR code, choisir pseudo et avatar, **Je suis prêt**.
 3. Téléphone 2 en Wi-Fi : ouvrir l'adresse affichée + `/rejoindre`, taper le code, rejoindre, **Je suis prêt**.
 4. Verrouiller le téléphone 1 pendant 30 s, le réveiller : il doit retrouver son écran sans créer de doublon sur le Mac.
@@ -149,9 +131,9 @@ e2e/      parcours Playwright multi-navigateurs
 6. Sur l'île : jouer quelques tours, vérifier que le pion avance du bon nombre de cases et que la caméra suit seule.
 7. À une bifurcation : le téléphone n'affiche que deux boutons, le Mac les longueurs et risques ; verrouiller puis réveiller le téléphone à ce moment : les deux boutons reviennent.
 8. Recharger le Mac (Cmd+R) pendant un déplacement : la partie reprend au même endroit, sans relancer le dé.
-9. Bloc 3, avec `WII_DEMO=1 npm run internet` : sur l'île, **Pause** sur le Mac, essayer de lancer le dé (refusé), **Reprendre**.
+9. Bloc 3, avec `?demo` à la fin de l'adresse : sur l'île, **Pause** sur le Mac, essayer de lancer le dé (refusé), **Reprendre**.
 10. **Démo fiches** : chaque téléphone affiche sa fiche ; verrouiller un téléphone puis le réveiller : sa fiche est toujours là. Valider sur l'un, Passer sur l'autre, et utiliser **Passer** du Mac pour le troisième.
-11. Pendant une partie, arrêter le serveur (Ctrl+C dans le Terminal) puis le relancer avec la même commande : le Mac et les téléphones reviennent seuls dans la partie. En mode Internet, l'adresse du tunnel change à chaque lancement : il faut alors rouvrir le lien sur les téléphones (le Mac retrouve sa partie tout seul).
+11. Pendant une partie, fermer l'onglet du Mac puis rouvrir le lien : le Mac et les téléphones reviennent seuls dans la partie.
 
 ## Vérifications faites (bloc 1)
 

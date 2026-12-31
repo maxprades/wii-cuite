@@ -12,7 +12,7 @@ export function AvatarThumb({ id, size = 64, mood = 'idle', className = '' }: { 
   if (!av) return null;
   return (
     <span className={`avatar-thumb mood-${mood} ${className}`} style={{ width: size, height: size }} role="img" aria-label={av.nom}>
-      <img src={`/avatars/${av.id}.png`} width={size} height={size} alt="" draggable={false} decoding="async" />
+      <img src={`${import.meta.env.BASE_URL}avatars/${av.id}.png`} width={size} height={size} alt="" draggable={false} decoding="async" />
     </span>
   );
 }

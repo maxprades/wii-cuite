@@ -11,7 +11,6 @@ import {
   boardBotIntents, isBot, gamePlayers, LOBBY_BOT_AVATARS, LOBBY_BOT_IDS, LOBBY_BOT_NAMES, MAX_LOBBY_BOTS, AVATARS, type BotDo, type BotIntent,
 } from '@wii-cuite/shared';
 import type { Rng } from './rng.ts';
-import type { RoomStore } from './store.ts';
 
 export interface Player {
   id: string;
@@ -818,9 +817,16 @@ export function isExpired(phase: Phase, lastActivity: number, now: number) {
   return now - lastActivity > (phase === 'lobby' ? 2 : 12) * 3600_000;
 }
 
+/** Sauvegarde des salles : fichiers (serveur Node) ou navigateur du Mac. */
+export interface RoomSaver {
+  save(snap: RoomSnapshot): void;
+  remove(code: string): void;
+  loadAll(): RoomSnapshot[];
+}
+
 export class RoomRegistry {
   private rooms = new Map<string, Room>();
-  constructor(private rng: Rng, private roomOptions: RoomOptions = {}, private store?: RoomStore) {}
+  constructor(private rng: Rng, private roomOptions: RoomOptions = {}, private store?: RoomSaver) {}
 
   /** Recharge les parties enregistrées (après un redémarrage du serveur). */
   restore(now = Date.now()): Room[] {
@@ -863,6 +869,12 @@ export class RoomRegistry {
     return [...this.rooms.values()];
   }
 
+  /** Oublie une salle et sa sauvegarde. */
+  remove(code: string) {
+    this.rooms.delete(code);
+    this.store?.remove(code);
+  }
+
   get size() {
     return this.rooms.size;
   }
@@ -875,8 +887,7 @@ export class RoomRegistry {
   sweep(now = Date.now()) {
     for (const [code, r] of this.rooms) {
       if (isExpired(r.phase, r.lastActivity, now)) {
-        this.rooms.delete(code);
-        this.store?.remove(code);
+        this.remove(code);
       }
     }
   }

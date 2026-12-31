@@ -54,7 +54,7 @@ test('Mac + 6 téléphones : salle, QR, places libres, reconnexion, prêt, ordre
   await mac.getByRole('button', { name: 'Créer une partie' }).click();
   await expect(mac.getByText('Rejoindre la partie')).toBeVisible();
   const code = (await mac.getByLabel(/Code de salle/).getAttribute('aria-label'))!.slice(-4);
-  await expect(mac.getByAltText(/QR code vers .*\/j\//)).toBeVisible();
+  await expect(mac.getByAltText(/QR code vers .*\/rejoindre\/#[A-Z]{4}$/)).toBeVisible();
 
   const phones: Page[] = [];
   // Le premier joueur saisit le code à la main ; les autres arrivent par le lien du QR code.

@@ -24,7 +24,7 @@ Méthode (CLAUDE.md, prime sur le cahier) : j'annonce chaque bloc, je réalise *
 | Tests navigateurs multi-clients | @playwright/test | 1.66 |
 | QR code | qrcode | 1.5 |
 | Lancement serveur en dev | tsx | 4.23 |
-| Accès Internet HTTPS | Cloudflare Tunnel (`cloudflared`, tunnel rapide gratuit, sans compte) | — |
+| Accès Internet HTTPS | page GitHub Pages ; le Mac héberge la partie dans son navigateur, téléphones par relais MQTT publics (voir README) | — |
 
 Aucune préversion. Les compatibilités croisées (fiber ↔ React ↔ three, drei ↔ fiber, plugin-react ↔ Vite, vitest ↔ Vite) ont été contrôlées dans les dépendances déclarées des paquets.
 
@@ -163,7 +163,7 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 - Reconnexion sans doublon (rafraîchissement, mise en veille, coupure réseau), Mac rechargé qui retrouve sa salle sans rejouer les dés.
 - Pseudo validé (2 à 16 caractères, jamais interprété comme HTML), avatar unique par salle parmi les 30 du catalogue (vignettes provisoires).
 - Action commune : tirage de l'ordre de passage au dé depuis les téléphones, égalités départagées par relance des seuls ex æquo, valeur fixée une seule fois par le serveur (double appui sans effet), mise en scène 3D sur le Mac.
-- Mode local (Wi-Fi) et mode Internet (`npm run internet`, tunnel HTTPS Cloudflare).
+- Un simple lien (GitHub Pages), sans serveur ni commande ; l'ancien mode Wi-Fi / tunnel est retiré.
 
 ### Écarts assumés par rapport au plan ci-dessus
 - Arborescence : `shared/` à la racine au lieu de `packages/shared/` ; `packages/content/` sera créé quand les données arriveront (bloc 2).
@@ -202,7 +202,7 @@ Ce que le cahier appelle « première action » : **Mac + deux téléphones → 
 ### Limites connues du bloc 3
 - Aucune case ni aucun mini-jeu ne crée encore de fiche : bouton « Démo fiches » avec `WII_DEMO=1` pour essayer.
 - Les points apparaissent dans le classement du Mac mais ne servent encore à rien (ils serviront aux mini-jeux et aux bilans).
-- En mode Internet, un redémarrage relance un tunnel avec une nouvelle adresse : le Mac retrouve sa partie, les téléphones doivent rouvrir le nouveau lien (leur identité est conservée sur le téléphone).
+- Si l'onglet du Mac est fermé, rouvrir le lien dans le même navigateur reprend la partie ; la sauvegarde reste dans ce navigateur.
 
 ### Bloc 4 — ce qui est en place
 - Effets des cases dans `shared/src/board/effects.ts` (règles pures, aléatoire injecté par le serveur), nouvelle étape `effect` de la machine à états du plateau.
