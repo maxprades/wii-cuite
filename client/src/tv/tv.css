@@ -93,6 +93,9 @@
 .tv:has(.game-stage) .pause-veil:not(.manual) { place-items: end; padding: 0 1em 1em 0; background: none; }
 .tv:has(.game-stage) .pause-veil:not(.manual) .pause-card { font-size: .72em; max-width: 46vw; }
 .pause-card { padding: 1em 2em 1.2em; display: flex; flex-direction: column; align-items: center; gap: .5em; max-width: 80vw; }
+.pause-actions { display: flex; gap: 1em; margin-top: .5em; pointer-events: auto; }
+.pause-actions .btn { font-size: 1.3em; }
+.pause-actions .btn.stop { color: #fff; background: linear-gradient(#ff6b5e, #d63031); box-shadow: 0 .25em 0 #96201f, 0 .4em 1em rgba(0,0,0,.18); }
 .pause-title { font-size: 4em; font-weight: 900; color: var(--sky2); letter-spacing: .05em; line-height: 1; }
 .pause-sub { font-size: 1.6em; font-weight: 900; }
 .pause-who { display: flex; gap: 1.4em; flex-wrap: wrap; justify-content: center; }

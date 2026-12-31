@@ -22,6 +22,28 @@ const nextState = (s: Socket, pred: (r: PublicRoom) => boolean) =>
 beforeAll(() => app.listen());
 afterAll(async () => { sockets.forEach((s) => s.close()); await app.close(); });
 
+describe('arrêt de la partie depuis la pause', () => {
+  it('refusé hors pause, puis la salle disparaît et les téléphones sont prévenus', async () => {
+    const mac = client(), a = client(), b = client();
+    const { code, hostToken } = await call(mac, 'host:create');
+    for (const [i, ph] of [a, b].entries()) {
+      await call(ph, 'player:join', { code, name: `Arrêt ${i}`, avatarId: AVATARS[i]!.id });
+      await call(ph, 'player:ready', { ready: true });
+    }
+    expect((await call(mac, 'host:start', { actionId: 'start-fin-01' })).ok).toBe(true);
+    expect((await call(mac, 'host:end', { actionId: 'end-000001' })).ok).toBe(false);
+    expect((await call(mac, 'host:pause', { actionId: 'pause-fin-01', paused: true })).ok).toBe(true);
+    // Un téléphone ne peut pas arrêter la partie.
+    expect((await call(a, 'host:end', { actionId: 'end-000002' })).ok).toBe(false);
+    const told = [a, b].map((ph) => new Promise<{ ended?: boolean }>((r) => ph.once('player:removed', r)));
+    expect((await call(mac, 'host:end', { actionId: 'end-000003' })).ok).toBe(true);
+    for (const t of await Promise.all(told)) expect(t.ended).toBe(true);
+    expect((await call(client(), 'room:peek', { code })).ok).toBe(false);
+    expect((await call(client(), 'host:attach', { code, hostToken })).ok).toBe(false);
+    expect((await call(mac, 'host:create')).ok).toBe(true);
+  });
+});
+
 describe('trajet réel Mac + 15 téléphones (Socket.IO)', () => {
   it('salle, 16e refusé, reconnexion sans doublon, lancement et ordre au dé', async () => {
     const mac = client();

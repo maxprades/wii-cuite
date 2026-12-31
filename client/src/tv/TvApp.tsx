@@ -63,6 +63,9 @@ export default function TvApp() {
     setSession(sess);
   };
 
+  /** Partie arrêtée : on oublie la salle et on revient à la page d'accueil. */
+  const home = () => { localStorage.removeItem(HOST_KEY); setSession(null); setRoom(null); setError(null); };
+
   if (taken) {
     return (
       <div className="tv"><div className="tv-home"><div>
@@ -112,7 +115,7 @@ export default function TvApp() {
       ) : (
         <OrderStage room={room} onNewGame={create} />
       )}
-      {room.phase !== 'lobby' && <PauseOverlay room={room} />}
+      {room.phase !== 'lobby' && <PauseOverlay room={room} onEnd={home} />}
       <GameControls room={room} />
       {room.phase !== 'lobby' && <div className="rv-corner"><Logo /><Countdown /></div>}
       <Midnight />

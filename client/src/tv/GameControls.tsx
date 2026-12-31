@@ -33,7 +33,7 @@ export function GameControls({ room }: { room: PublicRoom }) {
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(null), 2500); };
   const togglePause = async () => {
     setBusy(true);
-    const r = await call('host:pause', { actionId: newActionId(), paused: !room.pause.manual });
+    const r = await call('host:pause', { actionId: newActionId(), paused: true });
     setBusy(false);
     if (!r.ok) flash(r.error);
   };
@@ -107,9 +107,8 @@ export function GameControls({ room }: { room: PublicRoom }) {
           <small>{abortArmed ? 'appuie encore pour arrêter' : 'retour direct au plateau'}</small>
         </button>
       )}
-      <button className="gc-btn" disabled={busy} onClick={togglePause} aria-pressed={room.pause.manual}>
-        {room.pause.manual ? '▶ Reprendre' : '❚❚ Pause'}
-      </button>
+      {/* En pause, « Reprendre » est sur la carte au centre de l'écran. */}
+      {!room.pause.manual && <button className="gc-btn" disabled={busy} onClick={togglePause}>❚❚ Pause</button>}
       <button className="gc-btn" disabled={busy || !room.skip || armed !== target} onClick={skip} title={room.skip ? `Passer : ${room.skip.label}` : 'Rien à passer'}>
         ⏭ Passer
         <small>{room.skip ? room.skip.label : room.pause.manual ? 'en pause' : 'rien à passer'}</small>
@@ -119,7 +118,7 @@ export function GameControls({ room }: { room: PublicRoom }) {
 }
 
 /** Voile de pause : pause manuelle et attente des fiches sont deux états distincts. */
-export function PauseOverlay({ room }: { room: PublicRoom }) {
+export function PauseOverlay({ room, onEnd }: { room: PublicRoom; onEnd: () => void }) {
   const byId = new Map(room.players.map((p) => [p.id, p]));
   const waiting = room.pause.sheets;
   if (!room.pause.manual && waiting.length === 0) return null;
@@ -146,8 +145,46 @@ export function PauseOverlay({ room }: { room: PublicRoom }) {
             <div className="pause-note">Valider ou Passer : même effet sur la partie. Le jeu reprend dès que tout est traité.</div>
           </>
         )}
-        {room.pause.manual && <div className="pause-note">Tout est figé. Touchez « Reprendre » sur cet ordinateur pour continuer.</div>}
+        {room.pause.manual && <PauseChoice onEnd={onEnd} />}
       </div>
     </div>
+  );
+}
+
+/** Pause : reprendre, ou arrêter toute la partie (avec confirmation) et revenir à l'accueil. */
+function PauseChoice({ onEnd }: { onEnd: () => void }) {
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const resume = async () => {
+    setBusy(true);
+    const r = await call('host:pause', { actionId: newActionId(), paused: false });
+    setBusy(false);
+    if (!r.ok) setError(r.error);
+  };
+  const end = async () => {
+    setBusy(true);
+    const r = await call('host:end', { actionId: newActionId() });
+    setBusy(false);
+    if (r.ok) onEnd(); else setError(r.error);
+  };
+  return (
+    <>
+      <div className="pause-note">{sure ? 'Arrêter pour de bon ? La partie sera perdue pour tout le monde.' : 'Tout est figé. On continue ?'}</div>
+      <div className="pause-actions">
+        {sure ? (
+          <>
+            <button className="btn" disabled={busy} onClick={() => setSure(false)}>Non, on continue</button>
+            <button className="btn stop" disabled={busy} onClick={end}>Oui, tout arrêter</button>
+          </>
+        ) : (
+          <>
+            <button className="btn primary" disabled={busy} onClick={resume}>▶ Reprendre</button>
+            <button className="btn stop" disabled={busy} onClick={() => setSure(true)}>⏹ Arrêter la partie</button>
+          </>
+        )}
+      </div>
+      {error && <div className="pause-note">{error}</div>}
+    </>
   );
 }

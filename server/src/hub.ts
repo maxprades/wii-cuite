@@ -174,6 +174,20 @@ export function createHub(registry: RoomRegistry) {
     broadcast(room);
   });
 
+  // Arrêt de la partie depuis la pause : la salle et sa sauvegarde disparaissent.
+  on('host:end', (p) => {
+    schemas.hostEnd.parse(p);
+    const room = hostRoom(s);
+    if (!room.publicView().pause.manual) throw new GameError('Mets d’abord la partie en pause.');
+    clearTimeout(timers.get(room.code));
+    timers.delete(room.code);
+    registry.remove(room.code);
+    for (const c of inRoom(room)) {
+      if (c.data.playerId) c.emit('player:removed', { reason: 'L’hôte a arrêté la partie. Merci d’avoir joué !', ended: true });
+      c.data = {};
+    }
+  });
+
   on('host:demo', (p) => {
     const { actionId, land } = schemas.hostDemo.parse(p);
     const room = hostRoom(s);

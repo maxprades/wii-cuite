@@ -20,15 +20,16 @@ export default function PhoneApp() {
   const [online, setOnline] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [over, setOver] = useState(false);
   // Projection privée : seulement mes fiches, envoyées à mon téléphone seul.
   const [priv, setPriv] = useState<{ view: PrivateView; offset: number } | null>(null);
 
   useEffect(() => {
     const s = getSocket();
     const onState = (r: PublicRoom) => setRoom((prev) => (prev && prev.version > r.version && prev.code === r.code ? prev : r));
-    const onRemoved = ({ reason }: { reason: string }) => {
+    const onRemoved = ({ reason, ended }: { reason: string; ended?: boolean }) => {
       if (code) localStorage.removeItem(tokenKey(code));
-      setMe(null); setNotice(reason); setScreen('removed');
+      setMe(null); setNotice(reason); setOver(!!ended); setEditing(false); setScreen('removed');
     };
     const onDisc = () => setOnline(false);
     const onConn = () => setOnline(true);
@@ -86,7 +87,7 @@ export default function PhoneApp() {
       {screen === 'removed' && (
         <div className="center card">
           <p className="big">{notice}</p>
-          <button className="btn primary" onClick={() => { setNotice(null); setScreen('profile'); }}>Rejoindre à nouveau</button>
+          <button className="btn primary" onClick={() => { setNotice(null); if (over) { setCode(null); setRoom(null); } setScreen(over ? 'code' : 'profile'); }}>{over ? 'Rejoindre une nouvelle partie' : 'Rejoindre à nouveau'}</button>
         </div>
       )}
     </div>
