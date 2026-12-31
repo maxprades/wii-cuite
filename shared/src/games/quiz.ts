@@ -78,8 +78,8 @@ export const QUIZ: GameDef<QuizState> = {
   id: 'quiz',
   title: 'Quiz des Génies',
   universe: 'Université des génies autoproclamés : amphithéâtre pompeux, professeur muet et diplômes douteux.',
-  rules: [
-    '10 questions, 4 réponses, 20 secondes.',
+  rules: (opts) => [
+    `${opts.quizQuestions} questions, 4 réponses, 20 secondes.`,
     'Bonne réponse : 100 points + bonus de vitesse.',
     'Mauvaise réponse : 1 pour toi. Pas de réponse : rien.',
   ],

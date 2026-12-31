@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   GAMES, GAME_IDS, CARRE, PYRAMIDE, NONANTE, ROULETTE, JAMAIS, IMPOSTEUR, TRIBUNAL, PMU,
   carreDecks, nonanteDecks, pyramidRowsFor, imposteurRoundsFor, MAX_PLAYERS, CARRE_CROWD_CLAIMS, TRIBUNAL_CROWD_ROUNDS, applyCard, crossedTens, jamaisWheel, penaltyValue, legalMoves, settleBets, isValidBet, validCombos, carreCardsNeeded, pyramidCards,
+  startGameSlot, gamePublic, DEFAULT_GAME_OPTIONS,
   JAMAIS_BANK, IMPOSTEUR_PAIRS, TRIBUNAL_PROMPTS, TRIBUNAL_ANSWERS, QUIZ_BANK, type GameDef,
 } from '../src/index.ts';
-import { harness } from './gameHarness.ts';
+import { harness, seeded } from './gameHarness.ts';
 
 const P = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
 
@@ -32,6 +33,19 @@ describe('Registre', () => {
       let g = 0;
       while (!def.over(k.s)) { expect(def.skipLabel(k.s)).not.toBeNull(); k.skip(); if (++g > 5000) throw new Error('boucle'); }
     }
+  });
+});
+
+describe('Règles affichées', () => {
+  const shown = (id: 'roulette' | 'quiz', o = {}) => {
+    const host = { order: P(3), turn: 1, game: null, recentGames: [], seen: {}, deadline: null };
+    startGameSlot(host, 0, { ...seeded(), opts: { ...DEFAULT_GAME_OPTIONS, enabled: [id], ...o } });
+    return gamePublic(host.game)!.rules[0]!;
+  };
+  it('le nombre de lancers et de questions suit les réglages', () => {
+    expect(shown('roulette')).toMatch(/^3 lancers\./);
+    expect(shown('roulette', { rouletteSpins: 1 })).toMatch(/^1 lancer\./);
+    expect(shown('quiz', { quizQuestions: 15 })).toMatch(/^15 questions,/);
   });
 });
 
