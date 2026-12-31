@@ -2,11 +2,87 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Avatar3D } from '../../common/avatar3d/Avatar3D.tsx';
-import { Arc, Box, Cone, Cyl, G, Ring, Sph } from '../../common/avatar3d/parts.tsx';
+import { Arc, Box, Cone, Cyl, G, Hemi, Ring, Sph } from '../../common/avatar3d/parts.tsx';
 import { reduceMotion } from '../board/Island.tsx';
+import { canvasTexture, speckle } from '../textures.ts';
 import { Bob, Extra, Floor, Palm, Picture, Puffs, Wall, tex, useDrawing, useTex, type Fx } from './kit.tsx';
 
 /** Décors des jeux de cartes et de hasard : Roulette, PMU, 99, Pyramide, Carré. */
+
+/** Pyramide à degrés : de vraies rangées de pierres, et une pointe dorée. */
+function StepPyramid({ p, base, h, n }: { p: [number, number, number]; base: number; h: number; n: number }) {
+  const stone = useTex(() => [0, 1, 2].map((v) => canvasTexture(256, (g, s) => {
+    speckle(['#d8b26e', '#cfa55f', '#dfbd7e'][v]!, ['#c1934a', '#ecd09a'], 700, 3, 31 + v)(g, s);
+    g.strokeStyle = '#8f6a30'; g.lineWidth = 9; g.strokeRect(0, 0, s, s); g.lineWidth = 6;
+    for (let i = 1; i < 6; i++) { const x = i * 43 + ((i * 17 + v * 11) % 13) - 6; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, s); g.stroke(); }
+  }, 1)));
+  const step = h / n;
+  return (
+    <G p={p}>
+      {Array.from({ length: n }, (_, i) => { const w = base * (1 - i / n) * 0.97; return <mesh key={i} position={[0, step * (i + 0.5), 0]} scale={[w, step, w]}><boxGeometry args={[1, 1, 1]} /><meshStandardMaterial map={stone[i % 3]} roughness={1} /></mesh>; })}
+      <mesh position={[0, h + base / n * 0.42, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[(base / n) * 0.75, (base / n) * 0.95, 4]} /><meshStandardMaterial color="#ffd23f" emissive="#b87a00" emissiveIntensity={0.5} metalness={0.5} roughness={0.25} /></mesh>
+    </G>
+  );
+}
+
+/** Touristes qui grimpent la grande pyramide, malgré le panneau. */
+function Climbers() {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => g.current?.children.forEach((c, i) => {
+    const t = reduceMotion ? 4 : clock.getElapsedTime() * 0.35 + i * 5, k = (Math.sin(t * 0.5) + 1) / 2 * 8 + 2, row = Math.floor(k), f = k - row;
+    const y = (row + Math.min(1, f * 3)) * (17 / 15);
+    c.position.set((i ? 1 : -1) * (6.2 - k * 0.35), y, 13.3 - (row + Math.min(1, f * 3)) * 0.875);
+  }));
+  return <group ref={g}>{['vacancier-perdu', 'pigeon-costard'].map((id) => <group key={id} scale={0.75}><Avatar3D id={id} anim="walk" /></group>)}</group>;
+}
+
+/** Ciel d'Égypte : dégradé, soleil à lunettes, nuages, montgolfières, ibis et avion à banderole. */
+function EgyptSky() {
+  const sky = useDrawing(64, 512, (g) => { const d = g.createLinearGradient(0, 0, 0, 512); ([[0, '#3f7fd0'], [0.4, '#7fbbe6'], [0.68, '#ffd9a0'], [1, '#ffb15e']] as const).forEach(([k, c]) => d.addColorStop(k, c)); g.fillStyle = d; g.fillRect(0, 0, 64, 512); });
+  const ad = useDrawing(768, 96, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 768, 96); g.fillStyle = '#e63e2c'; g.textAlign = 'center'; g.font = '900 54px Nunito, sans-serif'; g.fillText('MOMIES : -50 % SUR LES BANDAGES', 384, 67, 740); });
+  const rays = useRef<THREE.Group>(null), plane = useRef<THREE.Group>(null), birds = useRef<THREE.Group>(null), clouds = useRef<THREE.Group>(null), prop = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    const t = reduceMotion ? 9 : clock.getElapsedTime();
+    if (rays.current) rays.current.rotation.z = t * 0.12;
+    if (plane.current) plane.current.position.set(-48 + ((t * 3.2 + 30) % 105), 16.6 + Math.sin(t * 0.8) * 0.5, -40);
+    if (prop.current) prop.current.rotation.x = t * 25;
+    clouds.current?.children.forEach((c, i) => { c.position.x = -44 + ((t * (0.35 + i * 0.08) + i * 21) % 88); });
+    birds.current?.children.forEach((b, i) => {
+      const a = t * 0.3 + i * 0.35;
+      b.position.set(9 + Math.sin(a) * 9, 14.5 + Math.sin(t + i) * 0.4 - i * 0.5, -26 + Math.cos(a) * 4);
+      b.rotation.y = a + Math.PI / 2;
+      b.children[1]!.rotation.z = Math.sin(t * 6 + i) * 0.5; b.children[2]!.rotation.z = -Math.sin(t * 6 + i) * 0.5;
+    });
+  });
+  return (
+    <>
+      <mesh position={[0, 14, -62]}><planeGeometry args={[130, 46]} /><meshBasicMaterial map={sky} fog={false} /></mesh>
+      {/* Soleil à lunettes noires */}
+      <G p={[-17, 16.3, -46]}>
+        <group ref={rays}>{Array.from({ length: 12 }, (_, i) => <G key={i} r={[0, 0, (i * Math.PI) / 6]}><mesh position={[0, 4.4, -0.3]}><coneGeometry args={[0.55, 1.7, 3]} /><meshBasicMaterial color="#ffd23f" fog={false} /></mesh></G>)}</group>
+        <mesh><circleGeometry args={[3.1, 32]} /><meshBasicMaterial color="#ffe566" fog={false} /></mesh>
+        {[-1.15, 1.15].map((x) => <mesh key={x} position={[x, 0.55, 0.1]} scale={[1, 0.75, 1]}><circleGeometry args={[0.95, 20]} /><meshBasicMaterial color="#1d1b2e" fog={false} /></mesh>)}
+        <mesh position={[0, 0.8, 0.1]}><planeGeometry args={[1.2, 0.2]} /><meshBasicMaterial color="#1d1b2e" fog={false} /></mesh>
+        <mesh position={[0, -0.7, 0.1]} rotation={[0, 0, Math.PI]}><ringGeometry args={[0.85, 1.08, 20, 1, 0, Math.PI]} /><meshBasicMaterial color="#c97a12" fog={false} /></mesh>
+      </G>
+      <group ref={clouds}>{[21, 16.5, 23.5, 18].map((y, i) => <group key={y} position={[0, y, -52 + i]}>{[[0, 0, 2], [2, -0.3, 1.5], [-2, -0.35, 1.4], [0.8, 0.8, 1.4]].map(([x, dy, r], k) => <mesh key={k} position={[x!, dy!, 0]} scale={[r! * 1.3, r! * 0.7, 0.5]}><sphereGeometry args={[1, 14, 10]} /><meshBasicMaterial color={dy! < 0 ? '#fff1dc' : '#ffffff'} fog={false} /></mesh>)}</group>)}</group>
+      {/* Montgolfières */}
+      {([[15.5, 14.5, -36, '#e63e2c', '#ffe14d', 1], [-9.5, 16, -44, '#2e7de1', '#ffffff', 0.8], [27, 17, -48, '#2fb456', '#fff1c4', 0.8]] as const).map(([x, y, z, a, b, k], i) => (
+        <G key={x} p={[x, y, z]} s={k}><Bob amp={0.6} speed={0.6} phase={i * 2}>
+          {Array.from({ length: 8 }, (_, n) => <mesh key={n} rotation={[0, (n * Math.PI) / 4, 0]} scale={[2, 2.3, 2]}><sphereGeometry args={[1, 5, 14, 0, Math.PI / 4]} /><meshStandardMaterial color={n % 2 ? a : b} roughness={0.7} /></mesh>)}
+          <Cone p={[0, -2.2, 0]} r={[Math.PI, 0, 0]} s={[0.95, 1.1, 0.95]} c={a} /><Box p={[0, -3.6, 0]} s={[0.9, 0.7, 0.9]} c="#8a5a32" />{[-0.35, 0.35].map((d) => <Cyl key={d} p={[d, -3, 0]} s={[0.03, 1, 0.03]} c="#5a3a1e" />)}
+        </Bob></G>
+      ))}
+      {/* Vol d'ibis */}
+      <group ref={birds}>{[0, 1, 2, 3].map((i) => <group key={i} scale={0.8}><Sph s={[0.22, 0.2, 0.6]} c="#ffffff" /><group><Box p={[0.65, 0, 0]} s={[1.2, 0.05, 0.4]} c="#ffffff" /><Box p={[1.3, 0, 0]} s={[0.25, 0.06, 0.38]} c="#111111" /></group><group><Box p={[-0.65, 0, 0]} s={[1.2, 0.05, 0.4]} c="#ffffff" /><Box p={[-1.3, 0, 0]} s={[0.25, 0.06, 0.38]} c="#111111" /></group><Sph p={[0, 0.1, 0.75]} s={0.15} c="#111111" /><Cone p={[0, 0, 1.05]} r={[Math.PI / 2 + 0.4, 0, 0]} s={[0.05, 0.5, 0.05]} c="#111111" /></group>)}</group>
+      {/* Avion publicitaire */}
+      <group ref={plane} position={[0, 16.6, -40]}>
+        <Sph s={[1.5, 0.45, 0.45]} c="#e63e2c" /><Box p={[0.2, 0.35, 0]} s={[0.8, 0.12, 3.6]} c="#ffe14d" /><Box p={[-1.3, 0.4, 0]} s={[0.45, 0.9, 0.1]} c="#ffe14d" /><Box mref={prop} p={[1.55, 0, 0]} s={[0.06, 1.3, 0.16]} c="#333333" /><Sph p={[0.2, 0.55, 0]} s={0.3} c="#8a5a33" />
+        <Box p={[-2.7, 0, 0]} s={[2, 0.04, 0.04]} c="#333333" /><Picture map={ad} p={[-10.2, 0, 0]} s={[13, 1.65]} />
+      </group>
+    </>
+  );
+}
 
 /** Chameau blasé : il mâche, regarde ailleurs, et soupire. */
 function Camel({ p, ry }: { p: [number, number, number]; ry: number }) {
@@ -59,6 +135,7 @@ function Sarcophagus({ p, ry, phase, fx }: { p: [number, number, number]; ry: nu
 export function Pyramide({ fx }: { fx: Fx }) {
   const sand = useTex(tex.sand);
   const hiero = useTex(tex.hiero);
+  const neon = useDrawing(768, 192, (g) => { g.textAlign = 'center'; g.fillStyle = '#6a1f8f'; g.beginPath(); g.roundRect(6, 6, 756, 180, 40); g.fill(); g.strokeStyle = '#ffe14d'; g.lineWidth = 10; g.stroke(); g.fillStyle = '#ffffff'; g.font = '900 92px Nunito, sans-serif'; g.fillText('KHÉOPS-BAR', 384, 104); g.fillStyle = '#ffe14d'; g.font = '700 42px Nunito, sans-serif'; g.fillText('ouvert depuis 4 500 ans', 384, 160); });
   const pupils = useRef<THREE.Group>(null), roll = useRef(0);
   // Le sphinx lève les yeux au ciel de temps en temps, et à chaque mauvaise réponse.
   useFrame(({ clock }, dt) => {
@@ -70,9 +147,24 @@ export function Pyramide({ fx }: { fx: Fx }) {
   return (
     <>
       <Floor map={sand} />
-      <G p={[0, 0, -28]}><mesh position={[0, 9, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><coneGeometry args={[16, 18, 4]} /><meshStandardMaterial color="#d8b26e" roughness={1} /></mesh></G>
-      <G p={[-22, 0, -34]}><mesh position={[0, 5, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[9, 10, 4]} /><meshStandardMaterial color="#cfa762" /></mesh></G>
-      <Sph p={[-19, 14, -45]} s={3.2} c="#fff0b8" k="glow" />
+      <EgyptSky />
+      {/* Grande pyramide habitée, ses deux petites sœurs et les dunes */}
+      <G p={[0, 0, -30]} s={0.88}>
+        <StepPyramid p={[0, 0, 0]} base={27} h={17} n={15} />
+        {/* Escalier et entrée, avec son paillasson et son néon */}
+        <Box p={[0, 1.6, 13.4]} s={[4.4, 3.2, 1.2]} c="#a87b3c" /><Box p={[0, 1.4, 14.02]} s={[2.2, 2.8, 0.1]} c="#1a0f06" />
+        <Cone p={[0, 3.95, 13.5]} s={[3.1, 1.5, 0.8]} c="#c0392b" />
+        {[-1.6, 1.6].map((x) => <Cyl key={x} p={[x, 1.6, 14.15]} s={[0.3, 3.2, 0.3]} c="#e8cf96" />)}
+        <Picture map={neon} p={[0, 6.5, 10.9]} s={[8, 2]} r={[-0.35, 0, 0]} />
+        {/* Fenêtres allumées, parabole et linge qui sèche : quelqu'un habite là */}
+        {[[-5.5, 5.2, 10.1], [5.5, 5.2, 10.1], [-3.2, 9.7, 6.5], [3.2, 9.7, 6.5], [0, 12, 4.7]].map(([x, y, z], i) => <G key={i} p={[x!, y!, z!]}><Box s={[1.3, 1.1, 0.12]} c="#6b4a1e" /><Box p={[0, 0, 0.07]} s={[1, 0.8, 0.06]} c="#ffe98a" k="glow" /><Box p={[0, 0, 0.11]} s={[0.09, 0.8, 0.05]} c="#6b4a1e" /></G>)}
+        <G p={[7.2, 7.4, 8.4]} r={[-0.5, 0.5, 0]}><Hemi r={[Math.PI / 2, 0, 0]} s={[1, 0.4, 1]} c="#f2f2f2" /><Cyl p={[0, 0, 0.5]} r={[Math.PI / 2, 0, 0]} s={[0.05, 0.9, 0.05]} c="#555555" /></G>
+        <Box p={[-6.6, 8.2, 9.2]} s={[4.2, 0.05, 0.05]} c="#ffffff" />{['#e84393', '#ffffff', '#2e7de1', '#ffffff'].map((c, i) => <Bob key={i} axis="rz" amp={0.015} speed={2} phase={i}><Box p={[-8.1 + i, 7.65, 9.2]} s={[0.65, i % 2 ? 1.1 : 0.8, 0.05]} c={c} /></Bob>)}
+        <Climbers />
+      </G>
+      <StepPyramid p={[-23, 0, -40]} base={19} h={12} n={10} />
+      <StepPyramid p={[24, 0, -44]} base={17} h={11} n={9} />
+      {([[-15, -24, 9, 1.7], [13, -26, 11, 1.9], [-30, -30, 14, 3], [31, -32, 13, 3.2]] as const).map(([x, z, w, h]) => <Sph key={x} p={[x, 0, z]} s={[w, h, 4]} c="#e6bd72" />)}
       {/* Sphinx sarcastique */}
       <G p={[11.6, 0, -8.5]} r={[0, -0.45, 0]} s={1.15}>
         <Box p={[0, 1, -1]} s={[3, 2, 6]} c="#d1ad6a" />
