@@ -95,6 +95,26 @@ test('un lien ouvert sur le Mac, le QR scanné : la partie se joue sans serveur'
   await mac.screenshot({ path: `${SHOTS}/mac-ile.png` });
   await a.screenshot({ path: `${SHOTS}/tel-ile.png` });
   expect((await state()).turn).toBeGreaterThanOrEqual(before);
+
+  // Pause puis arrêt : retour à l'accueil, téléphones prévenus, nouvelle partie possible.
+  await click(mac.getByRole('button', { name: /Pause/ }));
+  await expect(mac.getByRole('button', { name: /Reprendre/ })).toBeVisible();
+  await mac.screenshot({ path: `${SHOTS}/mac-pause.png` });
+  await click(mac.getByRole('button', { name: /Arrêter la partie/ }));
+  await mac.screenshot({ path: `${SHOTS}/mac-pause-sur.png` });
+  await click(mac.getByRole('button', { name: 'Oui, tout arrêter' }));
+  await expect(mac.getByRole('button', { name: 'Créer une partie' })).toBeVisible();
+  expect(await mac.evaluate(() => localStorage.getItem('wii-cuite:partie'))).toBeNull();
+  for (const p of [a, b]) await expect(p.getByText('L’hôte a arrêté la partie')).toBeVisible();
+  await a.screenshot({ path: `${SHOTS}/tel-fin.png` });
+  await mac.reload();
+  await mac.getByRole('button', { name: 'Créer une partie' }).click();
+  const next = (await mac.getByLabel(/Code de salle/).getAttribute('aria-label'))!.slice(-4);
+  await a.getByRole('button', { name: 'Rejoindre une nouvelle partie' }).click();
+  await a.getByPlaceholder('ABCD').fill(next);
+  await a.getByRole('button', { name: 'Continuer' }).click();
+  await profile(a, 'Max', 'Le Tonton en Claquettes');
+  await expect(mac.getByText('Prêt !')).toHaveCount(1);
   expect(errors).toEqual([]);
   console.log(`relais : ${relay.published} messages, ${Math.round(relay.bytes / 1024)} Ko`);
 });

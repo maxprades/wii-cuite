@@ -58,6 +58,7 @@ export const schemas = {
   hostSkip: z.object({ actionId: actionIdSchema, target: z.string().min(1).max(120) }),
   /** Arrêt total du mini-jeu en cours. */
   hostAbortGame: z.object({ actionId: actionIdSchema }),
+  hostEnd: z.object({ actionId: actionIdSchema }),
   hostDemo: z.object({
     actionId: actionIdSchema,
     /** Démonstration d'une case : le joueur actif est posé dessus (WII_DEMO=1). */
@@ -193,7 +194,8 @@ export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export interface ServerToClient {
   'room:state': (room: PublicRoom) => void;
   'player:private': (view: PrivateView) => void;
-  'player:removed': (info: { reason: string }) => void;
+  /** `ended` : l'hôte a arrêté toute la partie, la salle n'existe plus. */
+  'player:removed': (info: { reason: string; ended?: boolean }) => void;
 }
 
 export interface ClientToServer {
@@ -206,6 +208,7 @@ export interface ClientToServer {
   'host:pause': (p: unknown, ack: (r: Ack) => void) => void;
   'host:skip': (p: unknown, ack: (r: Ack<{ label: string }>) => void) => void;
   'host:abortGame': (p: unknown, ack: (r: Ack) => void) => void;
+  'host:end': (p: unknown, ack: (r: Ack) => void) => void;
   'host:demo': (p: unknown, ack: (r: Ack) => void) => void;
   'player:sheet': (p: unknown, ack: (r: Ack<{ status: string }>) => void) => void;
   'room:peek': (p: unknown, ack: (r: Ack<{ phase: Phase; takenAvatars: string[]; count: number; full: boolean }>) => void) => void;
