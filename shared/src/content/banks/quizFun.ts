@@ -77,5 +77,8 @@ export const QUIZ_FUN: QuizEntry[] = [
   e('f-velcro', 'sciences', 1, 'De quoi s’est inspiré l’inventeur du Velcro ?', 'Des fleurs de bardane accrochées à son chien', ['D’une toile d’araignée', 'D’un pull qui gratte', 'Des ventouses de pieuvre'], 'L’ingénieur suisse George de Mestral les a observées au microscope.', 'Velcro'),
 ];
 
-/** Question maison de Maxime : elle tombe toujours pendant le premier Quiz de la soirée. */
-export const QUIZ_OPENER: QuizEntry = e('maison-tina', 'quotidien', 1, 'Est-ce que vous avez hâte de voir Tina mi-janvier ?', 'Oui, trop hâte !', ['Non, j’ai piscine', 'C’est qui, Tina ?', 'Seulement si elle ramène l’apéro'], 'Il n’y avait qu’une seule bonne réponse. Tina, on t’attend !', 'https://maxprades.github.io/wii-cuite/');
+/** Questions maison de Maxime : elles tombent toutes pendant le premier Quiz de la soirée. */
+export const QUIZ_HOUSE: QuizEntry[] = [
+  e('maison-tina', 'quotidien', 1, 'Est-ce que vous avez hâte de voir Tina mi-janvier ?', 'Oui, trop hâte !', ['Non, j’ai piscine', 'C’est qui, Tina ?', 'Seulement si elle ramène l’apéro'], 'Il n’y avait qu’une seule bonne réponse. Tina, on t’attend !', 'https://maxprades.github.io/wii-cuite/'),
+  e('maison-208', 'quotidien', 1, 'Combien d’impacts a la 208 de Louise ?', '29 (fait par Alex)', ['4 (fait par Alex)', '6 (fait par Alex)', '0'], '29 impacts, tous signés Alex. Louise, courage.', 'https://maxprades.github.io/wii-cuite/'),
+];
