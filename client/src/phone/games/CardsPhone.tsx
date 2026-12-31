@@ -140,7 +140,7 @@ export function CarrePhone({ room, me, view, priv, now, send }: PhoneGameProps) 
       </div>
     );
   }
-  let line = 'Le Mac retourne la carte suivante…';
+  let line = 'La carte suivante se retourne sur le grand écran…';
   if (v.phase === 'announce') line = 'Annonce envoyée. Attente des autres…';
   if (v.phase === 'decide' && claim) line = `${nameOf(room, claim.target)} doit croire ou non ${nameOf(room, claim.by)}…`;
   if (v.phase === 'result' && v.result) {

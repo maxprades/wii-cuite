@@ -41,7 +41,7 @@ export function RoulettePhone({ view, priv, now, send }: PhoneGameProps) {
           <small>Tes paris</small>
           {me.length ? me.map((b, i) => <div key={i}>{betText(b)} · <b>{b.stake}</b></div>) : <div>Aucun pari</div>}
         </div>
-        {v.phase === 'payout' && v.result !== null ? <PayoutLine result={v.result} bets={me} /> : <p className="muted center-t">{v.phase === 'bet' ? 'Paris verrouillés. Rien ne va plus…' : 'La bille tourne sur le Mac…'}</p>}
+        {v.phase === 'payout' && v.result !== null ? <PayoutLine result={v.result} bets={me} /> : <p className="muted center-t">{v.phase === 'bet' ? 'Paris verrouillés. Rien ne va plus…' : 'La bille tourne sur le grand écran…'}</p>}
       </div>
     );
   }
@@ -176,7 +176,7 @@ export function PmuPhone({ view, priv, now, send }: PhoneGameProps) {
         ) : <div>Pas de ticket pour cette course</div>}
       </div>
       {v.winner !== null ? <div className="g-big">{won ? 'Ton cheval gagne : tu distribues 2 !' : pick ? 'Perdu : tu reçois 2.' : `${HORSE_NAMES[v.winner]} gagne`}</div>
-        : <p className="muted center-t">{pick ? 'La course est sur le Mac !' : 'En attente des tickets…'}</p>}
+        : <p className="muted center-t">{pick ? 'La course est sur le grand écran !' : 'En attente des tickets…'}</p>}
     </div>
   );
 }

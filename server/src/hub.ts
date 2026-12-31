@@ -81,7 +81,7 @@ export function createHub(registry: RoomRegistry) {
   };
 
   const hostRoom = (s: Conn) => {
-    if (s.data.role !== 'host' || !s.data.code) throw new GameError('Écran Mac non authentifié.');
+    if (s.data.role !== 'host' || !s.data.code) throw new GameError('Grand écran non authentifié.');
     const r = registry.get(s.data.code);
     if (!r) throw new GameError('Salle introuvable ou expirée.');
     return r;
@@ -195,7 +195,7 @@ export function createHub(registry: RoomRegistry) {
   on('room:peek', (p) => {
     const { code } = schemas.peek.parse(p);
     const room = registry.get(code);
-    if (!room) throw new GameError('Aucune partie avec ce code. Vérifie les lettres affichées sur le Mac.');
+    if (!room) throw new GameError('Aucune partie avec ce code. Vérifie les lettres affichées sur le grand écran.');
     return {
       phase: room.phase,
       takenAvatars: room.players.filter((x) => !x.bot).map((x) => x.avatarId),

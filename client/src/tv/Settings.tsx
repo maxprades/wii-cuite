@@ -102,7 +102,7 @@ export function SettingsPanel({ room, onClose }: { room: PublicRoom; onClose: ()
           </section>
 
           <section className="st-sec">
-            <h3>Ce Mac</h3>
+            <h3>Cet ordinateur</h3>
             <label className="st-num"><span>Volume</span>
               <input type="range" min={0} max={1} step={0.1} value={local.volume} onChange={(e) => setPrefs({ volume: Number(e.target.value) })} onMouseUp={() => sfx('reveal')} aria-label="Volume" />
               <small>{Math.round(local.volume * 100)} %</small>
