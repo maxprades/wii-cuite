@@ -272,19 +272,70 @@ const Keg = ({ at }: { at: Spot }) => (
   <Put at={at} radius={0.7}><Toy name="fut" bits={kegBits} /><Sign text="EAU BÉNITE" bg="#fff3c4" fg="#7a4a1e" p={[0, 0.56, 0.47]} w={0.78} h={0.26} px={256} /></Put>
 );
 
-/** Cabine de chantier, évidemment occupée. */
-const wcBits = (): Bit[] => [
-  ['box', '#2a7de1', [0, 1, 0], [1.05, 2, 1.05]],
-  ['box', '#1b5cab', [0, 1, 0.53], [0.82, 1.75, 0.04]],
-  ['box', '#ffffff', [0, 2.06, 0], [1.2, 0.14, 1.2]],
-  ['box', '#e02b3c', [0.3, 1.0, 0.56], [0.12, 0.08, 0.03]],
-  ['cyl', '#ffffff', [0.72, 0.13, 0.4], [0.16, 0.24, 0.16]],
+/** Le Père Noël sur le trône, en pleine lecture : la dinde n'est pas passée. */
+const throneBits = (): Bit[] => [
+  // trône
+  ['cyl', '#ffffff', [0, 0.3, 0], [0.34, 0.6, 0.38]],
+  ['torus', '#e8edf2', [0, 0.64, 0.05], [0.4, 0.46, 0.9], [Math.PI / 2, 0, 0]],
+  ['box', '#ffffff', [0, 0.95, -0.5], [0.85, 0.75, 0.3]],
+  ['box', '#e8edf2', [0, 1.35, -0.5], [0.92, 0.08, 0.36]],
+  ['sphere', '#ffd23f', [0.28, 1.42, -0.45], 0.07],
+  // manteau
+  ['sphere', '#d9263a', [0, 1.12, 0], [0.56, 0.6, 0.48]],
+  ['torus', '#ffffff', [0, 0.8, 0.03], [0.5, 0.45, 1.3], [Math.PI / 2, 0, 0]],
+  ['box', '#222222', [0, 1.05, 0.44], [0.6, 0.11, 0.1]],
+  ['box', '#ffd23f', [0, 1.05, 0.5], [0.17, 0.15, 0.05]],
+  // jambes nues, pantalon aux chevilles, bottes
+  ...[-0.25, 0.25].flatMap((x): Bit[] => [
+    ['cyl', '#f3c19c', [x, 0.72, 0.42], [0.15, 0.55, 0.15], [Math.PI / 2, 0, 0]],
+    ['cyl', '#f3c19c', [x, 0.46, 0.68], [0.12, 0.5, 0.12]],
+    ['sphere', '#222222', [x, 0.1, 0.8], [0.16, 0.12, 0.28]],
+  ]),
+  ['sphere', '#d9263a', [-0.25, 0.27, 0.7], [0.22, 0.12, 0.2]],
+  ['sphere', '#d9263a', [0.25, 0.27, 0.7], [0.22, 0.12, 0.2]],
+  ['box', '#d9263a', [0, 0.26, 0.7], [0.4, 0.1, 0.12]],
+  // bras vers le journal
+  ['cyl', '#d9263a', [-0.52, 1.25, 0.32], [0.13, 0.62, 0.13], [1.3, 0, 0.12]],
+  ['cyl', '#d9263a', [0.52, 1.25, 0.32], [0.13, 0.62, 0.13], [1.3, 0, -0.12]],
+  ['sphere', '#ffffff', [-0.55, 1.33, 0.64], 0.13],
+  ['sphere', '#ffffff', [0.55, 1.33, 0.64], 0.13],
+  // tête rougeaude qui pousse
+  ['sphere', '#f08a72', [0, 1.95, 0.05], 0.36],
+  ['sphere', '#ffffff', [0, 1.75, 0.2], [0.36, 0.3, 0.24]],
+  ['sphere', '#e8453c', [0, 1.95, 0.42], 0.1],
+  ['sphere', '#ffffff', [-0.13, 2.07, 0.33], 0.09],
+  ['sphere', '#ffffff', [0.13, 2.07, 0.33], 0.09],
+  ['sphere', '#111111', [-0.11, 2.05, 0.41], 0.04],
+  ['sphere', '#111111', [0.11, 2.05, 0.41], 0.04],
+  ['box', '#ffffff', [-0.15, 2.19, 0.35], [0.2, 0.06, 0.06], [0, 0, -0.45]],
+  ['box', '#ffffff', [0.15, 2.19, 0.35], [0.2, 0.06, 0.06], [0, 0, 0.45]],
+  ...santaBits().map(([k, c, p, s, r]): Bit => [k, c, [p[0] * 0.34, 2.24 + p[1] * 0.34, p[2] * 0.34], typeof s === 'number' ? s * 0.34 : [s[0] * 0.34, s[1] * 0.34, s[2] * 0.34], r]),
+  // rouleau déroulé et canettes
+  ['cyl', '#ffffff', [0.95, 0.18, 0.35], [0.18, 0.3, 0.18], [0, 0, Math.PI / 2]],
+  ['box', '#ffffff', [0.95, 0.02, 0.85], [0.28, 0.02, 0.9]],
+  ['cyl', '#e8b423', [-0.75, 0.15, 0.4], [0.09, 0.3, 0.09]],
+  ['cyl', '#e8b423', [-0.98, 0.09, 0.55], [0.09, 0.3, 0.09], [Math.PI / 2, 0, 0.7]],
+  // pancarte
+  ['cyl', '#8a5a33', [-1.15, 0.9, -0.2], [0.05, 1.8, 0.05]],
 ];
-function Toilet({ at }: { at: Spot }) {
-  const g = useRef<THREE.Group>(null);
-  // De temps en temps, la cabine tremble.
-  useFrame(({ clock }) => { const t = clock.getElapsedTime() % 6; if (g.current) g.current.rotation.z = !reduceMotion && t > 4.8 ? Math.sin(t * 38) * 0.035 : 0; });
-  return <Put at={at} scale={0.85} mid={1} radius={1}><group ref={g}><Toy name="wc" bits={wcBits} /><Sign text="OCCUPÉ" bg="#ffffff" fg="#d63031" p={[0, 1.55, 0.56]} w={0.76} h={0.29} px={256} /></group></Put>;
+function Throne({ at }: { at: Spot }) {
+  const g = useRef<THREE.Group>(null), puffs = useRef<THREE.Group>(null);
+  // Toutes les quelques secondes, il pousse : ça tremble et un nuage vert s'échappe.
+  useFrame(({ clock }) => {
+    const t = reduceMotion ? 0 : clock.getElapsedTime() % 6, push = t > 4 && t < 5.2;
+    if (g.current) { g.current.rotation.z = push ? Math.sin(t * 45) * 0.03 : 0; g.current.position.y = push ? Math.abs(Math.sin(t * 22)) * 0.05 : 0; }
+    puffs.current?.children.forEach((c, i) => { const k = Math.max(0, Math.min(1, (t - 4.2 - i * 0.18) / 1.3)); c.position.set((i - 1.5) * 0.35 * k, 0.6 + k * 1.5, -0.8 - k * 0.3); c.scale.setScalar(0.001 + Math.sin(k * Math.PI) * 0.28); });
+  });
+  return (
+    <Put at={at} scale={1.1} mid={1.2} radius={1.1}>
+      <group ref={g}>
+        <Toy name="trone" bits={throneBits} />
+        <Sign text="LE FIGARROSÉ" bg="#f6f1e2" fg="#2b2b2b" p={[0, 1.33, 0.76]} r={[-0.25, 0, 0]} w={1.05} h={0.5} px={256} />
+      </group>
+      <Sign text="J’ARRIVE… 5 MIN" bg="#fff3c4" fg="#b0305a" p={[-1.15, 1.95, -0.14]} w={1.7} h={0.42} px={384} />
+      <group ref={puffs}>{[0, 1, 2, 3].map((i) => <mesh key={i} geometry={GEO.sphere} scale={0.001}><meshStandardMaterial color="#9ccc3c" transparent opacity={0.8} /></mesh>)}</group>
+    </Put>
+  );
 }
 
 // ─── Ciel et mer ──────────────────────────────────────────────────────────
@@ -374,7 +425,7 @@ export function Fireworks({ center, spread, size }: { center: V3; spread: number
 // ─── Assemblage ───────────────────────────────────────────────────────────
 
 export interface ReveillonLayout {
-  caravan?: Spot; champagne: Spot[]; snowmen: Spot[]; bbq: Spot[]; flamingos: Spot[]; empties: Spot[]; gnomes: Spot[]; kegs: Spot[]; toilet?: Spot;
+  caravan?: Spot; champagne: Spot[]; snowmen: Spot[]; bbq: Spot[]; flamingos: Spot[]; empties: Spot[]; gnomes: Spot[]; kegs: Spot[]; throne?: Spot;
 }
 
 export function ReveillonProps({ L }: { L: ReveillonLayout }) {
@@ -387,7 +438,7 @@ export function ReveillonProps({ L }: { L: ReveillonLayout }) {
       {L.flamingos.map((p, i) => <Flamingo key={`f${i}`} at={p} i={i} />)}
       {L.gnomes.map((p, i) => <Gnome key={`g${i}`} at={p} />)}
       {L.kegs.map((p, i) => <Keg key={`k${i}`} at={p} />)}
-      {L.toilet && <Toilet at={L.toilet} />}
+      {L.throne && <Throne at={L.throne} />}
       <Empties list={L.empties} />
       <Raft th={20} r={33} /><Raft th={140} r={34} /><Raft th={235} r={33} />
       <BannerPlane />

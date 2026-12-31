@@ -3,7 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BOARD, TIERS } from '@wii-cuite/shared';
-import { DECOR, Palm, edgeRadius, freeSpot, rand, reduceMotion, toXZ, useOccluderFade } from './Island.tsx';
+import { DECOR, Palm, edgeRadius, freeSpot, rand, reduceMotion, thetaOf, toXZ, useOccluderFade } from './Island.tsx';
+import { lavaTheta } from './Passages.tsx';
 import { PartyHat, ReveillonProps, SantaHat } from './ReveillonProps.tsx';
 
 /**
@@ -105,7 +106,7 @@ function computeLayout() {
       champagne: [...insist(603, 2, 0, 21.6, 25.6, 1.5, 2), ...insist(605, 1, 2, 10.6, 14, 1.5, 2)],
       snowmen: insist(677, 2, 0, 21.6, 25.4, 1.6, 2),
       bbq: insist(609, 2, 0, 21.6, 25.2, 1.6, 2),
-      toilet: insist(625, 1, 3, 5.4, 9.4, 1.3, 1.2)[0],
+      throne: insist(625, 1, 3, 5.4, 9.4, 1.3, 1.2)[0],
       kegs: [...insist(621, 2, 1, 15.4, 19.8, 1.35, 1.4), ...insist(623, 1, 2, 10.6, 14, 1.35, 1.4)],
       flamingos: [...insist(611, 4, 0, 21.4, 25.8, 1.4, 1.6), ...insist(613, 2, 1, 15.6, 19.6, 1.3, 1.4)],
       gnomes: [...insist(615, 4, 1, 15.4, 19.8, 1.25, 1.2), ...insist(617, 2, 2, 10.6, 14, 1.25, 1.2), ...insist(619, 1, 3, 5.4, 9.4, 1.25, 1.2)],
@@ -545,7 +546,8 @@ export function Props({ bark }: { bark: THREE.Texture }) {
       flowers: L.flowers.map((p) => ({ x: p.x, y: p.y + 0.15 + 0.15 * p.s, z: p.z, s: 0.12 + p.s * 0.04, color: pick(FLOWER_COLORS, p.rot) })),
       tufts: [...L.tufts, ...L.beachTufts.map((p) => ({ ...p, beach: true })), ...L.ruinTufts].map((p) => ({ x: p.x, y: p.y + 0.18 * p.s, z: p.z, s: [p.s * 0.7, p.s, p.s * 0.7] as [number, number, number], ry: p.rot, color: 'beach' in p ? '#8fbf4a' : pick(['#2f9e44', '#3cb44b', '#56c25a'], p.rot) })),
       blocks: L.blocks.map((p) => ({ x: p.x, y: p.y + 0.22 * p.s, z: p.z, s: [p.s * 0.9, p.s * 0.45, p.s * 0.6] as [number, number, number], ry: p.rot, rz: Math.sin(p.rot * 3) * 0.08, color: pick(['#d8cdb4', '#cbbf9f', '#bfb293'], p.rot) })),
-      crystals: L.crystals.flatMap((p) => [0, 1, 2].map((k) => ({ x: p.x + Math.sin(p.rot + k * 2.1) * 0.3, y: p.y + 0.4, z: p.z + Math.cos(p.rot + k * 2.1) * 0.3, s: [0.22, 0.8 + k * 0.25, 0.22] as [number, number, number], rx: Math.sin(p.rot + k) * 0.35, rz: Math.cos(p.rot + k * 2) * 0.35, ry: p.rot }))),
+      // Jamais dans la coulée de lave.
+      crystals: L.crystals.filter((p) => Math.abs(((thetaOf(p.x, p.z) - lavaTheta() + 540) % 360) - 180) > 14).flatMap((p) => [0, 1, 2].map((k) => ({ x: p.x + Math.sin(p.rot + k * 2.1) * 0.3, y: p.y + 0.4, z: p.z + Math.cos(p.rot + k * 2.1) * 0.3, s: [0.22, 0.8 + k * 0.25, 0.22] as [number, number, number], rx: Math.sin(p.rot + k) * 0.35, rz: Math.cos(p.rot + k * 2) * 0.35, ry: p.rot }))),
     };
   }, [L]);
 

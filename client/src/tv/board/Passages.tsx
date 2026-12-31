@@ -245,54 +245,92 @@ function lavaTexture() {
   return t;
 }
 
+/** Angle de la coulée : entre les deux marches, côté marche du bas (la case du haut reste à l'écart). */
+export const lavaTheta = () => {
+  const f = FLIGHTS.find((x) => x.style === 'lave')!;
+  const th0 = thetaOf(f.steps[0].pos), th1 = thetaOf(f.steps[1].pos);
+  return th0 + (th1 - th0) * 0.25;
+};
+
+/** Ruban continu qui suit un profil (rayon, hauteur, largeur) : aucune couture entre plat et chute. */
+function ribbon(theta: number, profile: [number, number, number][], extra: number, lift: number) {
+  const curve = new THREE.CatmullRomCurve3(profile.map(([r, y]) => new THREE.Vector3(r, y, 0)), false, 'centripetal');
+  const N = 90, len = curve.getLength(), sn = Math.sin(deg(theta)), cs = Math.cos(deg(theta));
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, p = curve.getPoint(u), t = curve.getTangent(u);
+    const at = u * (profile.length - 1), j = Math.min(profile.length - 2, Math.floor(at));
+    const w = (THREE.MathUtils.lerp(profile[j]![2], profile[j + 1]![2], at - j) + extra) / 2;
+    // Décalé vers l'extérieur du relief (perpendiculaire à la pente).
+    const r = p.x - t.y * lift, y = p.y + t.x * lift;
+    for (const d of [-1, 1]) {
+      const side = d * (w + Math.sin(i * 0.45 + d * 1.3) * 0.07 + Math.sin(i * 0.21 + d) * 0.06);
+      pos.push(sn * r + cs * side, y, cs * r - sn * side);
+      uv.push(d < 0 ? 0 : 1, 1 - (u * len) / 2.6);
+    }
+    if (i < N) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Flaque au bord irrégulier. */
+function puddle(halfW: number, halfD: number, grow: number) {
+  const s = new THREE.Shape();
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2, k = 1 + 0.06 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 5);
+    // Entre l'ellipse et le rectangle arrondi.
+    const c = Math.cos(a), n = Math.sin(a);
+    const x = Math.sign(c) * Math.abs(c) ** 0.7 * halfW * k + Math.sign(c) * grow, y = Math.sign(n) * Math.abs(n) ** 0.7 * halfD * k + Math.sign(n) * grow;
+    if (i === 0) s.moveTo(x, y); else s.lineTo(x, y);
+  }
+  return new THREE.ShapeGeometry(s);
+}
+
 /**
- * Coulée de lave : elle sort du pied du sommet, traverse la terrasse du volcan
- * (à l'écart des cases), tombe le long de la falaise puis s'étale sous les
- * cailloux de l'escalier.
+ * Coulée de lave : elle déborde du sommet, traverse la terrasse du volcan (à
+ * l'écart des cases), passe le bord et tombe dans une flaque sous les cailloux
+ * de l'escalier. Un seul ruban de haut en bas, avec une croûte sombre autour.
  */
 function LavaFlow({ f }: { f: Flight }) {
-  const tex = useMemo(() => { const t = lavaTexture(); t.repeat.set(1, 2); return t; }, []);
-  const flat = useMemo(() => { const t = lavaTexture(); t.repeat.set(2, 1); return t; }, []);
-  const run = useMemo(() => { const t = lavaTexture(); t.repeat.set(1, 1.5); return t; }, []);
-  useFrame((_, dt) => { if (!reduceMotion) { tex.offset.y += dt * 0.5; flat.offset.y -= dt * 0.25; run.offset.y -= dt * 0.3; } });
-  const th0 = thetaOf(f.steps[0].pos), th1 = thetaOf(f.steps[1].pos);
-  const mid = (th0 + th1) / 2;
-  // La chute part entre les deux marches, côté marche du bas : la case du haut reste à l'écart.
-  const fall = th0 + (th1 - th0) * 0.25;
-  const top = TIERS[f.k]!.y, low = TIERS[f.k - 1]!.y;
-  const edge = edgeRadius(f.k, fall);
-  const r0 = edge + 0.45, r1 = Math.hypot(f.low.pos[0], f.low.pos[2]) - 0.75;
-  const width = ((Math.abs(th1 - th0) + 16) * Math.PI / 180) * ((r0 + r1) / 2);
-  const at = (th: number, r: number) => [Math.sin(deg(th)) * r, Math.cos(deg(th)) * r] as const;
-  const [fx, fz] = at(fall, edge + 0.62);
-  const [px, pz] = at(mid, (r0 + r1) / 2);
-  // Ruisseau sur la terrasse du haut, du pied du sommet jusqu'au bord.
-  const src = f.k + 1 < TIERS.length ? edgeRadius(f.k + 1, fall) + 0.2 : 0.5;
-  const [sx, sz] = at(fall, (src + edge + 0.3) / 2);
-  const [hx, hz] = at(fall, src + 0.45);
-  const high = f.k + 1 < TIERS.length ? TIERS[f.k + 1]!.y : top;
+  const tex = useMemo(lavaTexture, []);
+  const flat = useMemo(() => { const t = lavaTexture(); t.repeat.set(0.4, 0.4); return t; }, []);
+  useFrame((_, dt) => { if (!reduceMotion) { tex.offset.y += dt * 0.3; flat.offset.y += dt * 0.06; } });
+  const g = useMemo(() => {
+    const th0 = thetaOf(f.steps[0].pos), th1 = thetaOf(f.steps[1].pos), mid = (th0 + th1) / 2, fall = lavaTheta();
+    const high = TIERS[f.k + 1]!.y, top = TIERS[f.k]!.y, low = TIERS[f.k - 1]!.y;
+    const e0 = edgeRadius(f.k + 1, fall), e1 = edgeRadius(f.k, fall);
+    const r0 = e1 + 0.45, r1 = Math.hypot(f.low.pos[0], f.low.pos[2]) - 0.75;
+    const width = ((Math.abs(th1 - th0) + 16) * Math.PI / 180) * ((r0 + r1) / 2);
+    const profile: [number, number, number][] = [
+      [e0 - 0.45, high + 0.03, 0.5], [e0 - 0.05, high + 0.04, 1.2], [e0 + 0.35, high - 0.08, 1.4], [e0 + 0.56, high - 0.4, 1.4],
+      [e0 + 0.58, (high + top) / 2, 1.4], [e0 + 0.62, top + 0.5, 1.45], [e0 + 0.95, top + 0.12, 1.6], [e0 + 1.6, top + 0.05, 1.55],
+      [(e0 + e1) / 2 + 0.4, top + 0.05, 1.5], [e1 - 0.35, top + 0.05, 1.6], [e1 + 0.1, top + 0.04, 1.7], [e1 + 0.42, top - 0.14, 1.75], [e1 + 0.57, top - 0.5, 1.8],
+      [e1 + 0.58, (top + low) / 2, 1.85], [e1 + 0.62, low + 0.55, 1.95], [e1 + 0.95, low + 0.16, 2.2], [e1 + 1.4, low + 0.06, 2.3],
+    ];
+    const pr = (r0 + r1) / 2;
+    return {
+      mid, top, low, fall, e: (e0 + e1) / 2, pr,
+      lava: ribbon(fall, profile, 0, 0.06), crust: ribbon(fall, profile, 0.34, 0.03),
+      pool: puddle(width / 2, (r1 - r0) / 2, 0), rim: puddle(width / 2, (r1 - r0) / 2, 0.15),
+    };
+  }, [f]);
+  const [px, , pz] = polarP(g.mid, g.pr, 0);
+  const [sx, , sz] = polarP(g.fall, g.e, 0);
   return (
     <group>
-      {high > top && (
-        <mesh position={[hx, (high + top) / 2, hz]} rotation={[0, deg(fall), 0]}>
-          <planeGeometry args={[1.4, high - top + 0.1]} />
-          <meshStandardMaterial map={tex} emissive="#ff4500" emissiveMap={tex} emissiveIntensity={1.1} side={THREE.DoubleSide} />
-        </mesh>
-      )}
-      <mesh position={[sx, top + 0.06, sz]} rotation={[-Math.PI / 2, 0, deg(fall)]}>
-        <planeGeometry args={[1.5, edge + 0.3 - src]} />
-        <meshStandardMaterial map={run} emissive="#ff4500" emissiveMap={run} emissiveIntensity={1.2} />
-      </mesh>
-      <mesh position={[fx, (top + low) / 2, fz]} rotation={[0, deg(fall), 0]}>
-        <planeGeometry args={[1.8, top - low + 0.2]} />
-        <meshStandardMaterial map={tex} emissive="#ff4500" emissiveMap={tex} emissiveIntensity={1.1} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh position={[px, low + 0.07, pz]} rotation={[-Math.PI / 2, 0, deg(mid)]}>
-        <planeGeometry args={[width, r1 - r0]} />
-        <meshStandardMaterial map={flat} emissive="#ff4500" emissiveMap={flat} emissiveIntensity={1} />
-      </mesh>
-      <pointLight position={[px, low + 1.5, pz]} color="#ff6a00" intensity={18} distance={8} />
-      <pointLight position={[sx, top + 1.2, sz]} color="#ff6a00" intensity={10} distance={6} />
+      <mesh geometry={g.crust} receiveShadow><meshStandardMaterial color="#2a1c18" roughness={1} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={g.lava}><meshStandardMaterial map={tex} emissive="#ff4500" emissiveMap={tex} emissiveIntensity={1.15} side={THREE.DoubleSide} /></mesh>
+      <group position={[px, g.low, pz]} rotation={[-Math.PI / 2, 0, deg(g.mid)]}>
+        <mesh geometry={g.rim} position={[0, 0, 0.045]} receiveShadow><meshStandardMaterial color="#2a1c18" roughness={1} /></mesh>
+        <mesh geometry={g.pool} position={[0, 0, 0.08]}><meshStandardMaterial map={flat} emissive="#ff4500" emissiveMap={flat} emissiveIntensity={1.15} /></mesh>
+      </group>
+      <pointLight position={[px, g.low + 1.5, pz]} color="#ff6a00" intensity={18} distance={8} />
+      <pointLight position={[sx, g.top + 1.2, sz]} color="#ff6a00" intensity={10} distance={6} />
     </group>
   );
 }
