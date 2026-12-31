@@ -101,7 +101,7 @@ function CodeScreen({ onCode }: { onCode: (c: string) => void }) {
   const [err, setErr] = useState<string | null>(null);
   const submit = async () => {
     const parsed = roomCodeSchema.safeParse(value);
-    if (!parsed.success) return setErr('Le code fait 4 lettres, affichées sur le Mac.');
+    if (!parsed.success) return setErr('Le code fait 4 lettres, affichées sur le grand écran.');
     const r = await call('room:peek', { code: parsed.data });
     if (!r.ok) return setErr(r.error);
     onCode(parsed.data);
@@ -111,7 +111,7 @@ function CodeScreen({ onCode }: { onCode: (c: string) => void }) {
       <Brand />
       <div className="card">
         <h1>Code de la partie</h1>
-        <p className="muted">Les 4 lettres affichées sur l’écran du Mac</p>
+        <p className="muted">Les 4 lettres affichées sur le grand écran</p>
         <input className="code-input" value={value} maxLength={4} autoCapitalize="characters" autoComplete="off" inputMode="text" placeholder="ABCD"
           onChange={(e) => { setErr(null); setValue(e.target.value.toUpperCase().replace(/[^A-Z]/g, '')); }}
           onKeyDown={(e) => e.key === 'Enter' && submit()} />
@@ -233,7 +233,7 @@ function LobbyWait({ room, me, onEdit, onLeft }: { room: PublicRoom; me: string;
           <div key={o.id} className={`mini ${o.ready ? 'ready' : ''}`}><AvatarThumb id={o.avatarId} size={44} mood="still" /><span>{o.name}</span></div>
         ))}
       </div>
-      <p className="muted center-text">C’est le Mac qui lance la partie.</p>
+      <p className="muted center-text">La partie se lance sur le grand écran.</p>
       {!p.ready && (
         <div className="row">
           <button className="btn small" onClick={onEdit}>Changer pseudo ou avatar</button>

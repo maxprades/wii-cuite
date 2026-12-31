@@ -145,7 +145,7 @@ export class HostSocket extends Emitter implements GameSocket {
       let reply = p.replies.get(m.id);
       if (!reply) {
         // Un téléphone ne peut jamais commander le Mac.
-        reply = /^(player|room):/.test(m.event) ? p.conn.handle(m.event, m.payload) : { ok: false, error: 'Action réservée au Mac.' };
+        reply = /^(player|room):/.test(m.event) ? p.conn.handle(m.event, m.payload) : { ok: false, error: 'Action réservée au grand écran.' };
         p.replies.set(m.id, reply);
         if (p.replies.size > 60) p.replies.delete(p.replies.keys().next().value!);
       }
