@@ -25,6 +25,9 @@ function occupied() {
   return taken;
 }
 
+/** Décor et accessoires posés sur l'île (les animaux de passage les contournent). */
+export const obstacles = () => { layout ??= computeLayout(); return occupied(); };
+
 /** Place `count` objets sur la terrasse k, loin des cases, du décor et des autres accessoires. */
 function place(seed: number, count: number, k: number, rMin: number, rMax: number, clear: number, gap = clear, keep = true): Spot[] {
   const r = rand(seed);

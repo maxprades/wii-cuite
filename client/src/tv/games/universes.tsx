@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GameId } from '@wii-cuite/shared';
 import { Avatar3D, type AvatarAnim } from '../../common/avatar3d/Avatar3D.tsx';
-import { Box, Cone, Cyl, G, Hemi, Ring, Sph, Star } from '../../common/avatar3d/parts.tsx';
+import { Arc, Box, Cone, Cyl, G, Hemi, Ring, Sph, Star } from '../../common/avatar3d/parts.tsx';
 import { canvasTexture, speckle } from '../textures.ts';
 import { reduceMotion } from '../board/Island.tsx';
 
@@ -226,21 +226,116 @@ function Jamais() {
   );
 }
 
+/** Panneau dessiné (affiche, tableau, journal). */
+function useDrawing(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+  return useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    draw(c.getContext('2d')!);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+}
+function Picture({ map, p, s, r }: { map: THREE.Texture; p: [number, number, number]; s: [number, number]; r?: [number, number, number] }) {
+  return <mesh position={p} rotation={r}><planeGeometry args={s} /><meshStandardMaterial map={map} roughness={0.95} transparent /></mesh>;
+}
+function lines(g: CanvasRenderingContext2D, font: string, color: string, list: [string, number, number, number?][]) {
+  g.fillStyle = color; g.font = font; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  for (const [t, x, y, a] of list) { g.save(); g.translate(x, y); g.rotate(a ?? 0); g.fillText(t, 0, 0); g.restore(); }
+}
+
+/** Avions en papier lancés depuis les gradins. */
+function PaperPlanes() {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    g.current?.children.forEach((c, i) => {
+      const k = (clock.getElapsedTime() * 0.13 + i * 0.37) % 1, d = i % 2 ? -1 : 1;
+      c.visible = !reduceMotion && k < 0.8;
+      const f = k / 0.8;
+      c.position.set(d * (-15 + f * 30), 4.6 + Math.sin(f * Math.PI) * 1.6 - f * 3 + Math.sin(f * 16) * 0.25, -9 + f * 5 + i);
+      c.rotation.set(Math.sin(f * 16) * 0.2, d * 1.35, Math.sin(f * 9) * 0.35);
+    });
+  });
+  return <group ref={g}>{[0, 1, 2].map((i) => <group key={i}>{[-1, 1].map((d) => <G key={d} r={[0, 0, d * 0.35]}><Box p={[d * 0.22, 0, 0]} r={[0, d * -0.3, 0]} s={[0.4, 0.03, 1]} c="#ffffff" /></G>)}<Box p={[0, -0.12, 0]} s={[0.04, 0.25, 0.95]} c="#dfe6e9" /></group>)}</group>;
+}
+
+/** « Zzz » qui montent au-dessus d'un étudiant endormi. */
+function Snore({ p }: { p: [number, number, number] }) {
+  const z = useDrawing(64, 64, (g) => lines(g, '900 56px Nunito, sans-serif', '#ffffff', [['Z', 12, 52]]));
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => g.current?.children.forEach((c, i) => {
+    const k = reduceMotion ? (i + 1) / 4 : (clock.getElapsedTime() * 0.4 + i / 3) % 1;
+    c.position.set(k * 0.9, k * 1.9, 0);
+    c.scale.setScalar((0.35 + k * 0.6) * (k > 0.85 ? (1 - k) / 0.15 : 1) + 0.001);
+  }));
+  return <G p={p}><group ref={g}>{[0, 1, 2].map((i) => <sprite key={i}><spriteMaterial map={z} /></sprite>)}</group></G>;
+}
+
 function Quiz() {
   const planks = useTex(() => tex.planks('#9a6a3c', '#6e4622', 5));
+  const board = useDrawing(1024, 366, (g) => {
+    g.fillStyle = '#1f3a2a'; g.fillRect(0, 0, 1024, 366);
+    lines(g, '700 46px "Comic Sans MS", Nunito, cursive', '#f2f5ee', [['2 + 2 = 5 (à vérifier)', 40, 70, -0.02], ['E = MC Solaar', 60, 160, 0.02], ['π = 3 (arrondi soir de fête)', 40, 250], ['a² + b² = apéro²', 600, 90, 0.03]]);
+    lines(g, '700 34px "Comic Sans MS", Nunito, cursive', '#ffe14d', [['Interdit de réfléchir', 640, 190, -0.04], ['après 22 h', 720, 240, -0.04]]);
+  });
+  const easel = useDrawing(512, 400, (g) => {
+    g.fillStyle = '#1f3a2a'; g.fillRect(0, 0, 512, 400);
+    lines(g, '700 56px "Comic Sans MS", Nunito, cursive', '#f2f5ee', [['E = MC Solaar', 36, 90, -0.03], ['2 + 2 = 5', 60, 185, 0.02]]);
+    lines(g, '700 40px "Comic Sans MS", Nunito, cursive', '#ffb3c7', [['(à vérifier)', 210, 240, 0.02]]);
+    lines(g, '700 52px "Comic Sans MS", Nunito, cursive', '#ffe14d', [['a² + b² = apéro²', 28, 335, -0.03]]);
+  });
+  const diploma = (who: string, what: string) => (g: CanvasRenderingContext2D) => {
+    g.fillStyle = '#f4e8c4'; g.fillRect(0, 0, 384, 280); g.strokeStyle = '#b8860b'; g.lineWidth = 12; g.strokeRect(12, 12, 360, 256);
+    g.fillStyle = '#5a3a18'; g.textAlign = 'center';
+    g.font = '900 42px Georgia, serif'; g.fillText('DIPLÔME', 192, 80);
+    g.font = '700 28px Georgia, serif'; g.fillText(who, 192, 140); g.fillText(what, 192, 185);
+    g.fillStyle = '#c0392b'; g.beginPath(); g.arc(310, 225, 28, 0, 7); g.fill();
+  };
+  const d1 = useDrawing(384, 280, diploma('Bac + 2 pastis', 'mention « ça passe »'));
+  const d2 = useDrawing(384, 280, diploma('Doctorat en sieste', 'obtenu en dormant'));
   return (
     <>
       <Floor map={planks} />
       <Wall color="#5c7896" />
       {/* Gradins de l'amphithéâtre */}
       {[0, 1, 2, 3].map((k) => <Box key={k} p={[0, 0.5 + k, -10 - k * 1.4]} s={[40, 1 + k * 0 + 1, 1.4]} c={k % 2 ? '#7a4a26' : '#8a5a32'} />)}
-      {/* Tableau noir et diplômes douteux */}
-      <Box p={[0, 9.5, -13.8]} s={[14, 5, 0.2]} c="#1f3a2a" />
-      <Box p={[0, 9.5, -13.6]} s={[14.6, 5.6, 0.05]} c="#8a5a32" />
-      {[-12, 12].map((x) => <G key={x} p={[x, 9, -13.7]}><Box s={[3, 2.2, 0.05]} c="#f4e8c4" /><Sph p={[0.9, -0.6, 0.04]} s={[0.35, 0.35, 0.02]} c="#c0392b" /></G>)}
+      {/* Tableau noir dans son cadre, et diplômes douteux */}
+      <Box p={[0, 9.5, -13.9]} s={[14.6, 5.6, 0.1]} c="#8a5a32" />
+      <Picture map={board} p={[0, 9.5, -13.8]} s={[14, 5]} />
+      <Picture map={d1} p={[-12, 9, -13.7]} s={[3.6, 2.6]} />
+      <Picture map={d2} p={[12, 9, -13.7]} s={[3.6, 2.6]} />
+      {/* Tableau sur chevalet : lisible même quand la question cache le mur */}
+      <G p={[-10.4, 0, -5]} r={[0, 0.35, 0]}>
+        {[-1, 1].map((d) => <Cyl key={d} p={[d * 1.5, 1.8, -0.15]} r={[0, 0, d * 0.08]} s={[0.09, 3.7, 0.09]} c="#8a5a32" />)}
+        <Box p={[0, 2.5, -0.08]} s={[4.1, 3.3, 0.12]} c="#8a5a32" />
+        <Picture map={easel} p={[0, 2.5, 0]} s={[3.8, 3]} />
+        <Box p={[0, 0.82, 0.12]} s={[4, 0.1, 0.35]} c="#6b4426" />
+        {['#ffffff', '#ffb3c7', '#ffe14d'].map((c, i) => <Cyl key={c} p={[-0.8 + i * 0.5, 0.92, 0.15]} r={[0, 0, Math.PI / 2]} s={[0.05, 0.3, 0.05]} c={c} />)}
+      </G>
+      {/* Bureau du professeur : pile de livres, pomme */}
       <Extra p={[9, 0, -7]} id="prof-muet" anim="idle" s={1.3} ry={-0.4} />
-      <Box p={[9, 1.3, -5.6]} s={[1.6, 2.6, 1]} c="#6b4426" />
+      <Box p={[10.4, 1.1, -4.9]} s={[3.6, 2.2, 1.3]} c="#6b4426" />
+      <Box p={[10.4, 2.25, -4.9]} s={[3.9, 0.14, 1.5]} c="#8a5a32" />
+      {['#c0392b', '#2e86de', '#f39c12', '#27ae60', '#8e44ad'].map((c, i) => <Box key={c} p={[11.6, 2.45 + i * 0.24, -4.9]} r={[0, Math.sin(i * 3) * 0.4, 0]} s={[0.95, 0.22, 0.7]} c={c} />)}
+      <Sph p={[9.2, 2.55, -4.6]} s={0.24} c="#e63e2c" /><Cyl p={[9.2, 2.83, -4.6]} s={[0.03, 0.18, 0.03]} c="#5a3a18" />
       {Array.from({ length: 5 }, (_, i) => <Extra key={i} p={[-14 + i * 7, 2.5, -11.6]} id={['mouton-pdg', 'chien-maitre-hotel', 'tortue-pressee', 'pigeon-costard', 'hamster-videur'][i]!} s={0.7} anim={i % 2 ? 'surprise' : 'idle'} />)}
+      {/* Le cancre endormi sur son pupitre, bonnet d'âne sur la tête */}
+      <G p={[-5.6, 0, -6.6]}>
+        <Box p={[0, 1.15, 0.5]} s={[2, 0.12, 1.1]} c="#c98b4b" />
+        {[-0.85, 0.85].map((x) => <Cyl key={x} p={[x, 0.57, 0.5]} s={[0.06, 1.15, 0.06]} c="#5f6b73" />)}
+        <Bob amp={0.05} speed={1.6}>
+          <Sph p={[0, 0.95, -0.35]} s={[0.55, 0.6, 0.45]} c="#e17055" />
+          <Sph p={[0, 1.6, 0.35]} s={[0.5, 0.42, 0.45]} c="#b07d4f" />
+          <Sph p={[0, 1.45, 0.72]} s={[0.26, 0.2, 0.2]} c="#8f6238" />
+          {[-1, 1].map((d) => <G key={d}><Box p={[d * 0.22, 1.72, 0.76]} s={[0.2, 0.04, 0.04]} c="#2b1d12" /><Cone p={[d * 0.24, 2.3, 0.2]} r={[0, 0, d * -0.2]} s={[0.14, 0.85, 0.09]} c="#9aa3ab" /><Sph p={[d * 0.7, 1.27, 0.55]} s={[0.34, 0.13, 0.18]} c="#e17055" /></G>)}
+          <Hemi p={[0, 1.86, 0.25]} s={[0.42, 0.24, 0.4]} c="#9aa3ab" />
+        </Bob>
+        <Snore p={[0.5, 2.5, 0.5]} />
+      </G>
+      <PaperPlanes />
+      {/* Boulettes de papier au sol */}
+      {Array.from({ length: 9 }, (_, i) => <Sph key={i} p={[Math.sin(i * 5.1) * 11, 0.12, -4 + Math.cos(i * 2.3) * 2.5]} s={[0.17, 0.13, 0.16]} c="#f4f1e6" />)}
     </>
   );
 }
@@ -260,24 +355,108 @@ function Roulette() {
   );
 }
 
+/** Ce qui défile derrière les vitres du train : chaque élément reboucle à son tour, sans trou. */
+function Landscape() {
+  const g = useRef<THREE.Group>(null);
+  const sign = useDrawing(384, 128, (c) => {
+    c.fillStyle = '#1d5fbf'; c.fillRect(0, 0, 384, 128); c.strokeStyle = '#ffffff'; c.lineWidth = 8; c.strokeRect(8, 8, 368, 112);
+    lines(c, '900 44px Nunito, sans-serif', '#ffffff', [['Apéro-les-Bains', 24, 58]]); lines(c, '700 34px Nunito, sans-serif', '#ffe14d', [['encore 3 712 km', 60, 102]]);
+  });
+  useFrame((_, dt) => {
+    if (reduceMotion) return;
+    g.current?.children.forEach((c) => { c.position.x -= Math.min(dt, 0.1) * (c.userData.v as number); if (c.position.x < -34) c.position.x += 68; });
+  });
+  const near = 6;
+  return (
+    <group position={[0, 0, -14]}>
+      <mesh position={[0, 7, -4]}><planeGeometry args={[90, 18]} /><meshBasicMaterial color="#9fd4f2" /></mesh>
+      <Box p={[0, 2.6, -1.6]} s={[90, 4.4, 0.4]} c="#6cbf5a" />
+      <group ref={g}>
+        {Array.from({ length: 14 }, (_, i) => <group key={i} position={[-34 + i * 4.86, 4.2, -2.8]} userData={{ v: 2.5 }}><Cone p={[0, 1, 0]} s={[2.6, 3.4 + (i % 3), 0.5]} c={i % 2 ? '#3f8f4a' : '#5aa85a'} /></group>)}
+        {/* Vaches qui regardent passer le train */}
+        {[-20, 4, 26].map((x) => (
+          <group key={x} position={[x, 4.75, -0.7]} userData={{ v: near }} scale={0.85}>
+            <Sph p={[0, 0.9, 0]} s={[1, 0.6, 0.4]} c="#ffffff" /><Sph p={[-0.35, 1.1, 0.24]} s={[0.35, 0.28, 0.2]} c="#222222" /><Sph p={[0.45, 0.8, 0.28]} s={[0.25, 0.22, 0.16]} c="#222222" />
+            {[-0.65, -0.35, 0.4, 0.7].map((k) => <Cyl key={k} p={[k, 0.25, 0]} s={[0.09, 0.7, 0.09]} c="#ffffff" />)}
+            <Sph p={[1.05, 1.4, 0.2]} s={[0.36, 0.4, 0.34]} c="#ffffff" /><Sph p={[1.08, 1.22, 0.46]} s={[0.26, 0.17, 0.16]} c="#f3a6a6" />
+            {[-1, 1].map((d) => <G key={d}><Sph p={[1.05 + d * 0.14, 1.52, 0.5]} s={0.09} c="#ffffff" /><Sph p={[1.05 + d * 0.14, 1.52, 0.57]} s={0.05} c="#111111" /><Cone p={[1.05 + d * 0.24, 1.85, 0.15]} s={[0.06, 0.25, 0.06]} c="#c9a46a" /></G>)}
+          </group>
+        ))}
+        {/* Le voyageur qui a raté le train */}
+        <group position={[14, 4.8, -0.6]} userData={{ v: 3.2 }}><group rotation={[0, 1.1, 0]} scale={0.95}><Avatar3D id="vacancier-perdu" anim="walk" seed={3} /></group></group>
+        <group position={[-8, 4.6, -0.8]} userData={{ v: near }}><Cyl p={[0, 0.8, 0]} s={[0.07, 1.8, 0.07]} c="#dfe6e9" /><Picture map={sign} p={[0, 2.3, 0.08]} s={[4, 1.33]} /></group>
+        {/* Soucoupe volante, personne ne pose de question */}
+        <group position={[-26, 8, -2]} userData={{ v: 4.2 }}><Sph s={[1.1, 0.26, 0.6]} c="#b8c4d1" k="shiny" /><Hemi p={[0, 0.12, 0]} s={[0.5, 0.5, 0.4]} c="#7dffb0" k="glow" /></group>
+      </group>
+    </group>
+  );
+}
+
+/** Espion « discret » : assis derrière un journal percé de deux trous. */
+function PaperSpy({ p, ry }: { p: [number, number, number]; ry: number }) {
+  const eyes = useRef<THREE.Group>(null);
+  const paper = useDrawing(512, 360, (g) => {
+    g.fillStyle = '#f1ead8'; g.fillRect(0, 0, 512, 360);
+    g.fillStyle = '#222222'; g.textAlign = 'center'; g.font = '900 52px Georgia, serif'; g.fillText('LE DISCRET', 256, 58);
+    g.fillRect(24, 74, 464, 4); g.font = '700 26px Georgia, serif'; g.fillText('« Aucun espion dans ce train »', 256, 108);
+    g.fillStyle = '#b9b19c'; for (let x = 0; x < 2; x++) for (let y = 0; y < 6; y++) g.fillRect(30 + x * 236, 232 + y * 20, 216, 8);
+    g.globalCompositeOperation = 'destination-out';
+    for (const x of [190, 322]) { g.beginPath(); g.arc(x, 172, 38, 0, 7); g.fill(); }
+  });
+  useFrame(({ clock }) => { if (eyes.current && !reduceMotion) eyes.current.position.x = Math.sign(Math.sin(clock.getElapsedTime() * 0.9)) * 0.06; });
+  return (
+    <G p={p} r={[0, ry, 0]}>
+      <Sph p={[0, 1.1, 0]} s={[0.75, 0.9, 0.5]} c="#c8a165" />
+      <Sph p={[0, 2.35, 0]} s={0.62} c="#f2c9a0" />
+      <Cyl p={[0, 2.78, 0]} s={[1, 0.08, 1]} c="#3b2f25" /><Cyl p={[0, 3.05, 0]} s={[0.6, 0.55, 0.6]} c="#3b2f25" /><Cyl p={[0, 2.88, 0]} s={[0.62, 0.14, 0.62]} c="#8e1b1b" />
+      <G gref={eyes}>{[-0.38, 0.38].map((x) => <G key={x} p={[x * 0.95, 2.02, 0.64]}><Sph s={0.24} c="#ffffff" /><Sph p={[0, 0, 0.18]} s={0.1} c="#111111" /></G>)}</G>
+      <Picture map={paper} p={[0, 1.98, 0.92]} s={[2.95, 2.07]} />
+      {[-1, 1].map((d) => <G key={d}><Sph p={[d * 1.45, 1.6, 0.96]} s={0.17} c="#f2c9a0" /><Cyl p={[d * 0.4, 0.35, 0.6]} s={[0.16, 0.8, 0.16]} c="#2d3436" /><Sph p={[d * 0.4, 0.1, 0.8]} s={[0.2, 0.12, 0.34]} c="#111111" /></G>)}
+    </G>
+  );
+}
+
 function Imposteur() {
   const planks = useTex(() => tex.planks('#6e4a2e', '#4a2e18', 3));
-  const land = useRef<THREE.Group>(null);
-  useFrame((_, dt) => { if (land.current && !reduceMotion) land.current.position.x = ((land.current.position.x - dt * 6 + 30) % 60) - 30; });
+  const secret = useDrawing(256, 180, (g) => {
+    g.fillStyle = '#d9b36c'; g.fillRect(0, 0, 256, 180); g.strokeStyle = '#c0392b'; g.lineWidth = 8; g.strokeRect(24, 44, 208, 92);
+    g.fillStyle = '#c0392b'; g.textAlign = 'center'; g.font = '900 34px Nunito, sans-serif'; g.fillText('TOP SECRET', 128, 86); g.font = '700 22px Nunito, sans-serif'; g.fillText('(ou presque)', 128, 118);
+  });
+  const windows = [-10, 0, 10];
   return (
     <>
       <Floor map={planks} />
-      <Wall color="#7a2e2e" z={-12} />
-      {/* Fenêtres sur un paysage qui défile */}
-      <group position={[0, 0, -14]}>
-        <mesh position={[0, 6, -2]}><planeGeometry args={[80, 14]} /><meshStandardMaterial color="#8fc6e8" /></mesh>
-        <group ref={land}>{Array.from({ length: 12 }, (_, i) => <Cone key={i} p={[-30 + i * 5.5, 3 + (i % 3), -1]} s={[2.4, 4 + (i % 3) * 2, 0.5]} c={i % 2 ? '#3f8f4a' : '#5aa85a'} />)}</group>
-      </group>
-      {[-10, 0, 10].map((x) => <G key={x} p={[x, 6.5, -11.9]}><Box s={[6, 4, 0.05]} c="#000000" /><Box p={[0, 0, 0.02]} s={[6.4, 4.4, 0.02]} c="#c9a46a" /></G>)}
-      {[-1, 1].map((sgn) => <G key={sgn} p={[sgn * 14, 0, -6]}><Box p={[0, 1, 0]} s={[3, 2, 2]} c="#8e2b2b" /><Box p={[0, 2.6, -0.8]} s={[3, 2.4, 0.4]} c="#a03535" /></G>)}
+      {/* Paroi percée de trois vraies fenêtres : le paysage défile derrière */}
+      <Box p={[0, 2.25, -12]} s={[60, 4.5, 0.2]} c="#7a2e2e" />
+      <Box p={[0, 11.5, -12]} s={[60, 6, 0.2]} c="#7a2e2e" />
+      {[[-21.5, 17], [-5, 4], [5, 4], [21.5, 17]].map(([x, w]) => <Box key={x} p={[x!, 6.5, -12]} s={[w!, 4, 0.2]} c="#7a2e2e" />)}
+      <Box p={[0, 3.4, -11.85]} s={[60, 0.16, 0.12]} c="#c9a46a" />
+      {windows.map((x) => (
+        <G key={x} p={[x, 6.5, -11.85]}>
+          {[-1, 1].map((d) => <G key={d}><Box p={[0, d * 2.05, 0]} s={[6.4, 0.24, 0.2]} c="#c9a46a" /><Box p={[d * 3.1, 0, 0]} s={[0.24, 4.3, 0.2]} c="#c9a46a" /><Box p={[d * 2.65, 0.2, 0.12]} s={[0.75, 3.8, 0.1]} c="#a03535" /></G>)}
+        </G>
+      ))}
+      <Landscape />
+      {/* Banquettes : à gauche une valise qui bouge toute seule, à droite l'espion */}
+      {[-1, 1].map((sgn) => <G key={sgn} p={[sgn * 11, 0, -6.6]} r={[0, sgn * -0.3, 0]}><Box p={[0, 0.55, 0]} s={[4.4, 1.1, 2]} c="#8e2b2b" /><Box p={[0, 2.1, -0.85]} s={[4.4, 3, 0.4]} c="#a03535" /><Box p={[0, 3.7, -0.85]} s={[4.6, 0.2, 0.5]} c="#c9a46a" /></G>)}
+      <PaperSpy p={[10.6, 0.65, -6]} ry={-0.35} />
+      <Bob axis="rz" amp={0.06} speed={9}>
+        <G p={[-11.4, 1.1, -6.2]} r={[0, 0.3, 0]}>
+          <Box p={[0, 0.65, 0]} s={[2, 1.3, 0.8]} c="#7a4e26" /><Arc p={[0, 1.3, 0]} s={[0.3, 0.3, 0.5]} c="#2d1c0e" />
+          {[-0.6, 0.6].map((x) => <Box key={x} p={[x, 0.65, 0.02]} s={[0.16, 1.34, 0.82]} c="#3a2412" />)}
+          {/* Une moustache dépasse, et deux yeux dans l'entrebâillement */}
+          <Box p={[0, 0.95, 0.41]} s={[0.95, 0.3, 0.02]} c="#120a05" />
+          {[-0.2, 0.2].map((x) => <G key={x} p={[x, 0.95, 0.42]}><Sph s={[0.12, 0.12, 0.05]} c="#ffffff" /><Sph p={[0, 0, 0.04]} s={0.05} c="#111111" /></G>)}
+          {[-1, 1].map((d) => <Sph key={d} p={[d * 0.2, 0.68, 0.45]} r={[0, 0, d * -0.3]} s={[0.24, 0.08, 0.06]} c="#111111" />)}
+        </G>
+      </Bob>
+      <G p={[-9.6, 1.1, -5.9]} r={[0, 0.3, 0]}><Box p={[0, 0.4, 0]} s={[1, 0.8, 0.5]} c="#2d6a6a" /><Arc p={[0, 0.8, 0]} s={[0.18, 0.18, 0.4]} c="#112233" /></G>
+      {/* Dossiers « secrets » étalés par terre */}
+      {[[-7.4, -3.6, 0.4], [7.2, -3.4, -0.3]].map(([x, z, a]) => <Picture key={x} map={secret} p={[x!, 0.04, z!]} r={[-Math.PI / 2, 0, a!]} s={[2, 1.4]} />)}
+      {/* Filets à bagages */}
+      {[-1, 1].map((sgn) => <Box key={sgn} p={[sgn * 11, 9.4, -11]} s={[7, 0.12, 1.4]} c="#c9a46a" />)}
+      <Box p={[-12.4, 10, -11]} s={[2, 1.1, 0.8]} c="#5a3a1a" /><Box p={[12.6, 9.95, -11]} s={[1.6, 1, 0.7]} c="#2d3436" />
       {[-8, 0, 8].map((x, i) => <Bob key={x} axis="rz" amp={0.1} speed={2.4} phase={i}><G p={[x, 10, -6]}><Cyl p={[0, 0.8, 0]} s={[0.03, 1.6, 0.03]} c="#222" /><Hemi r={[Math.PI, 0, 0]} s={[0.8, 0.5, 0.8]} c="#ffd8a0" k="glow" /></G></Bob>)}
-      <Box p={[-15, 3.4, -9]} r={[0, 0.3, 0]} s={[2, 1.3, 0.8]} c="#5a3a1a" />
-      <Box p={[15, 3.4, -9]} r={[0, -0.2, 0]} s={[1.6, 1.1, 0.7]} c="#2d3436" />
     </>
   );
 }
