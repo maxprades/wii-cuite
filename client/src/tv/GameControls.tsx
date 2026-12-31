@@ -130,7 +130,7 @@ export function PauseOverlay({ room }: { room: PublicRoom }) {
         {waiting.length > 0 && (
           <>
             <div className="pause-sub">{room.pause.manual ? 'Fiches encore en attente' : 'Petite pause : fiches en cours'}</div>
-            <div className="pause-who">
+            <div className={`pause-who ${waiting.length > 6 ? 'crowd' : ''}`}>
               {waiting.map(({ playerId, count }) => {
                 const p = byId.get(playerId);
                 if (!p) return null;
@@ -138,7 +138,7 @@ export function PauseOverlay({ room }: { room: PublicRoom }) {
                   <div key={playerId} className="pw">
                     <AvatarThumb id={p.avatarId} size={78} mood="idle" />
                     <b>{p.name}</b>
-                    <span>{count} fiche{count > 1 ? 's' : ''} sur son téléphone{!p.connected && ' · hors ligne'}</span>
+                    <span>{count} fiche{count > 1 ? 's' : ''}{waiting.length > 6 ? '' : ' sur son téléphone'}{!p.connected && ' · hors ligne'}</span>
                   </div>
                 );
               })}

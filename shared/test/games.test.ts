@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GAMES, GAME_IDS, CARRE, PYRAMIDE, NONANTE, ROULETTE, JAMAIS, IMPOSTEUR, TRIBUNAL, PMU,
-  applyCard, crossedTens, jamaisWheel, penaltyValue, legalMoves, settleBets, isValidBet, validCombos, carreCardsNeeded, pyramidCards,
+  carreDecks, nonanteDecks, pyramidRowsFor, imposteurRoundsFor, MAX_PLAYERS, CARRE_CROWD_CLAIMS, TRIBUNAL_CROWD_ROUNDS, applyCard, crossedTens, jamaisWheel, penaltyValue, legalMoves, settleBets, isValidBet, validCombos, carreCardsNeeded, pyramidCards,
   JAMAIS_BANK, IMPOSTEUR_PAIRS, TRIBUNAL_PROMPTS, TRIBUNAL_ANSWERS, QUIZ_BANK, type GameDef,
 } from '../src/index.ts';
 import { harness } from './gameHarness.ts';
@@ -20,9 +20,9 @@ describe('Registre', () => {
   it('les neuf jeux sont enregistrés', () => {
     for (const id of GAME_IDS) expect(GAMES[id]?.id, id).toBe(id);
   });
-  it.each(GAME_IDS)('%s se termine seul (absents), de 2 à 6 joueurs, et Passer avance toujours', (id) => {
+  it.each(GAME_IDS)('%s se termine seul (absents), de 2 à 15 joueurs, et Passer avance toujours', (id) => {
     const def = GAMES[id]!;
-    for (let n = Math.max(2, def.min); n <= Math.min(6, def.max); n++) {
+    for (let n = Math.max(2, def.min); n <= def.max; n++) {
       const h = runIdle(def, n, {}, n * 7);
       expect(def.skipLabel(h.s)).toBeNull();
       // Bots : jamais de fiche.
@@ -32,6 +32,46 @@ describe('Registre', () => {
       let g = 0;
       while (!def.over(k.s)) { expect(def.skipLabel(k.s)).not.toBeNull(); k.skip(); if (++g > 5000) throw new Error('boucle'); }
     }
+  });
+});
+
+describe('À 15 joueurs', () => {
+  it('tous les jeux acceptent 15 joueurs', () => {
+    for (const id of GAME_IDS) expect(GAMES[id]!.max, id).toBe(MAX_PLAYERS);
+  });
+  it('Carré : deux paquets, trois cartes chacun, et la carte se joue dès la 3e annonce', () => {
+    expect([carreDecks(4, 6), carreDecks(5, 6), carreDecks(4, 15), carreDecks(5, 15)]).toEqual([1, 1, 2, 2]);
+    const h = harness(CARRE, P(15), { carreSize: 5 });
+    for (const p of P(15)) expect(h.priv(p).slots).toHaveLength(3);
+    h.step(); h.step();
+    for (let i = 0; i < CARRE_CROWD_CLAIMS; i++) {
+      expect(h.s.phase).toBe('announce');
+      h.act(`p${14 - i}`, { claim: { target: 'p0', slot: 0 } });
+    }
+    expect(h.s.phase).toBe('decide');
+    expect(h.s.claims.map((c) => c.by)).toEqual(['p12', 'p13', 'p14']);
+    expect(() => h.act('p5', { claim: { target: 'p0', slot: 0 } })).toThrow();
+  });
+  it('99 : deux paquets, identifiants de cartes uniques', () => {
+    expect([nonanteDecks(6), nonanteDecks(7)]).toEqual([1, 2]);
+    const h = harness(NONANTE, P(15), { hand99: 3, joker99: true });
+    const ids = [...h.s.deck, ...Object.values(h.s.hands).flat()].map((c) => c.id);
+    expect(ids).toHaveLength(106);
+    expect(new Set(ids).size).toBe(106);
+  });
+  it('Pyramide : au moins une carte par joueur, même au plus petit réglage', () => {
+    expect([pyramidRowsFor(3, 6), pyramidRowsFor(3, 15), pyramidRowsFor(6, 15)]).toEqual([3, 5, 6]);
+    expect(harness(PYRAMIDE, P(15), { pyramidRows: 3 }).s.slots.length).toBeGreaterThanOrEqual(15);
+  });
+  it('Tribunal : six audiences, six juges différents', () => {
+    const h = harness(TRIBUNAL, P(15));
+    const judges = new Set<string>();
+    while (!TRIBUNAL.over(h.s)) { judges.add(h.s.judge); h.step(); }
+    expect(h.s.rounds).toBe(TRIBUNAL_CROWD_ROUNDS);
+    expect(judges.size).toBe(TRIBUNAL_CROWD_ROUNDS);
+  });
+  it('Imposteur : moins de manches quand on est nombreux', () => {
+    expect([imposteurRoundsFor(3, 6), imposteurRoundsFor(3, 8), imposteurRoundsFor(1, 8), imposteurRoundsFor(3, 15)]).toEqual([3, 2, 1, 1]);
   });
 });
 

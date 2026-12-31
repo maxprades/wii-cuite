@@ -46,7 +46,7 @@ async function playOrder(mac: Page, phones: Page[]) {
   }
 }
 
-test('Mac + 6 téléphones : salle, QR, 7e refusé, reconnexion, prêt, ordre au dé', async ({ browser }) => {
+test('Mac + 6 téléphones : salle, QR, places libres, reconnexion, prêt, ordre au dé', async ({ browser }) => {
   const macCtx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   const mac = await macCtx.newPage();
   await mac.goto('/');
@@ -77,11 +77,8 @@ test('Mac + 6 téléphones : salle, QR, 7e refusé, reconnexion, prêt, ordre au
   }
   await expect(mac.locator('.slot.panel')).toHaveCount(6);
 
-  // Septième téléphone : refusé.
-  const p7 = await phone(browser);
-  await p7.goto(`/j/${code}`);
-  await expect(p7.getByText('La partie est complète (6 joueurs maximum).')).toBeVisible();
-  await p7.screenshot({ path: `${SHOTS}/tel-7-refuse.png` });
+  // La salle va jusqu'à 15 (e2e/crowd.spec.ts vérifie le 16e refusé) : à 6, il reste des places.
+  await expect(mac.locator('.slot.empty')).toHaveCount(2);
 
   // Rafraîchissement d'un téléphone : même joueur, pas de doublon.
   await phones[1]!.reload();

@@ -14,6 +14,7 @@
  */
 import { QUIZ_EASY_BANK, QUIZ_FUN_BANK, type QuizCat } from '../content/banks/quiz.ts';
 import { drawFresh, fail, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { MAX_PLAYERS } from '../protocol.ts';
 
 export const QUIZ_ANSWER_MS = 20_000;
 export const QUIZ_WRONG_AMOUNT = 1;
@@ -82,7 +83,7 @@ export const QUIZ: GameDef<QuizState> = {
     'Bonne réponse : 100 points + bonus de vitesse.',
     'Mauvaise réponse : 1 pour toi. Pas de réponse : rien.',
   ],
-  min: 2, max: 6, teamable: true,
+  min: 2, max: MAX_PLAYERS, teamable: true,
   start(players, teams, io) {
     // Simple et drôle d'abord ; les questions faciles classiques ne complètent que si la banque drôle est épuisée.
     const seen = io.seen('quiz');

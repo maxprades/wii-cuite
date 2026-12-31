@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  DEFAULT_GAME_OPTIONS, GAME_IDS, GAME_OPTION_LIMITS, GAMES, availableGames, carreCardsNeeded, pyramidCards,
+  DEFAULT_GAME_OPTIONS, GAME_IDS, GAME_OPTION_LIMITS, GAMES, availableGames, carreCardsNeeded, carreDecks, pyramidCards, pyramidRowsFor,
   type GameId, type GameOptions, type MysteryFreq, type PublicRoom,
 } from '@wii-cuite/shared';
 import { call } from '../common/socket.ts';
@@ -64,14 +64,14 @@ export function SettingsPanel({ room, onClose }: { room: PublicRoom; onClose: ()
             <h3>Pyramide : {g.pyramidRows} rangées</h3>
             <input type="range" min={lim.pyramidRows[0]} max={lim.pyramidRows[1]} value={g.pyramidRows} onChange={(e) => send({ pyramidRows: Number(e.target.value) })} aria-label="Rangées de la Pyramide" />
             <div className="st-pyr">{Array.from({ length: g.pyramidRows }, (_, r) => <div key={r}>{Array.from({ length: r + 1 }, (_, k) => <i key={k} />)}</div>)}</div>
-            <small>{pyramidCards(g.pyramidRows)} cartes · sommet = {g.pyramidRows}</small>
+            <small>{pyramidCards(g.pyramidRows)} cartes · sommet = {g.pyramidRows}{pyramidRowsFor(g.pyramidRows, n) > g.pyramidRows ? ` · ${pyramidRowsFor(g.pyramidRows, n)} rangées à ${n} joueurs, pour que chacun joue` : ''}</small>
           </section>
 
           <section className="st-sec">
             <h3>Carré : {g.carreSize} × {g.carreSize}</h3>
             <input type="range" min={lim.carreSize[0]} max={lim.carreSize[1]} value={g.carreSize} onChange={(e) => send({ carreSize: Number(e.target.value) })} aria-label="Dimensions du Carré" />
             <div className="st-carre" style={{ gridTemplateColumns: `repeat(${g.carreSize}, 1fr)` }}>{Array.from({ length: g.carreSize ** 2 }, (_, k) => <i key={k} />)}</div>
-            <small>{g.carreSize ** 2} cartes communes + 3 par joueur = {carreCardsNeeded(g.carreSize, n)} / 52</small>
+            <small>{g.carreSize ** 2} cartes communes + 3 par joueur = {carreCardsNeeded(g.carreSize, n)} / {52 * carreDecks(g.carreSize, n)}{carreDecks(g.carreSize, n) > 1 ? ` (${carreDecks(g.carreSize, n)} paquets)` : ''}</small>
           </section>
 
           <section className="st-sec">

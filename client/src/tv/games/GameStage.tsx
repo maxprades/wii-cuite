@@ -4,6 +4,7 @@ import type { GameId, PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../../common/AvatarThumb.tsx';
 import { useServerNow } from '../../common/effectUi.tsx';
 import { avatarOf, nameOf, type GamePub } from '../../common/gameNet.ts';
+import { CROWDED } from '../playerColors.ts';
 import { Universe, type Cast } from './universes.tsx';
 import { GAME_META } from './meta.ts';
 import { TV_GAMES } from './index.tsx';
@@ -63,8 +64,8 @@ export default function GameStage({ room }: { room: PublicRoom }) {
   else if (def && game.view) body = <def.View {...props} />;
 
   return (
-    <div className={`stage game-stage gstage-${game.id}`} style={{ ['--gc' as string]: meta.color }}>
-      <Canvas shadows dpr={[1, 1.75]} camera={{ position: def?.camera ?? [0, 6, 17], fov: 42 }} gl={{ antialias: true }}>
+    <div className={`stage game-stage gstage-${game.id} ${cast.length > CROWDED ? 'crowd' : ''}`} style={{ ['--gc' as string]: meta.color }}>
+      <Canvas shadows dpr={[1, cast.length > CROWDED ? 1.5 : 1.75]} camera={{ position: def?.camera ?? [0, 6, 17], fov: 42 }} gl={{ antialias: true }}>
         <CameraRig pos={def?.camera ?? [0, 6, 17]} />
         <Universe id={game.id as GameId} cast={cast}>{def?.Scene && game.view && game.phase === 'play' ? <def.Scene {...props} /> : null}</Universe>
       </Canvas>
@@ -115,7 +116,7 @@ export function TeamsLine({ room, teams, scores }: { room: PublicRoom; teams: st
 }
 
 /** Classement simple (points du jeu), du meilleur au moins bon. */
-export function ScoreBoard({ room, scores, unit = 'pts', title = 'Classement' }: { room: PublicRoom; scores: Record<string, number>; unit?: string; title?: string }) {
+export function ScoreBoard({ room, scores, unit = 'pts', title = 'Classement', note }: { room: PublicRoom; scores: Record<string, number>; unit?: string; title?: string; note?: (id: string) => ReactNode }) {
   const rows = Object.entries(scores).sort((a, b) => b[1] - a[1]);
   return (
     <div className="gs-scores">
@@ -125,6 +126,7 @@ export function ScoreBoard({ room, scores, unit = 'pts', title = 'Classement' }:
           <span className="rk">{i + 1}</span>
           <AvatarThumb id={avatarOf(room, id)} size={38} mood={i === 0 ? 'happy' : 'still'} />
           <b>{nameOf(room, id)}</b>
+          {note?.(id)}
           <span className="v">{v} {unit}</span>
         </div>
       ))}

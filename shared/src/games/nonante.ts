@@ -13,7 +13,8 @@
  * total qui dépasse une dizaine X0 sans s'y arrêter : son auteur boit X
  * (de 18 à 23 : il boit 2) ; 99 pile : cul sec pour son auteur.
  */
-import { fail, isBot, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { CROWD, fail, isBot, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { MAX_PLAYERS } from '../protocol.ts';
 
 export interface Card99 { id: string; rank: number; suit: number }
 /** rank : 2..10, 11 Valet, 12 Dame, 13 Roi, 14 As, 0 Joker. */
@@ -22,6 +23,9 @@ const TURN_MS = 45_000;
 const SHOW_MS = 1500;
 const BOT_MS = 900;
 const LOST_MS = 6000;
+/** Deux paquets mélangés dès 7 joueurs : la pioche ne se vide pas en un tour de table. */
+export const nonanteDecks = (players: number) => (players > CROWD ? 2 : 1);
+
 /** Cul sec : compté comme le plafond d'une fiche. */
 export const CUL_SEC_AMOUNT = 10;
 
@@ -160,11 +164,13 @@ export const NONANTE: GameDef<NonanteState> = {
     'Total pile sur une dizaine : tu distribues (30 → 3). Tu dépasses une dizaine : tu bois (de 18 à 23 → 2).',
     '99 pile : cul sec !',
   ],
-  min: 2, max: 6,
+  min: 2, max: MAX_PLAYERS,
   start(humans, _teams, io) {
     const players = humans.length === 2 ? [...humans, 'bot:0'] : [...humans];
     const deck: Card99[] = [];
-    for (let su = 0; su < 4; su++) for (let r = 2; r <= 14; r++) deck.push({ id: `${r}-${su}`, rank: r, suit: su });
+    for (let d = 0; d < nonanteDecks(players.length); d++) {
+      for (let su = 0; su < 4; su++) for (let r = 2; r <= 14; r++) deck.push({ id: `${r}-${su}${d ? `-${d}` : ''}`, rank: r, suit: su });
+    }
     if (io.opts.joker99) deck.push({ id: 'joker-1', rank: JOKER, suit: 4 }, { id: 'joker-2', rank: JOKER, suit: 5 });
     const s: NonanteState = {
       humans, players, alive: [...players], hand: io.opts.hand99 === 2 ? 2 : 3, deck: shuffle(deck, io.rng), discard: [],

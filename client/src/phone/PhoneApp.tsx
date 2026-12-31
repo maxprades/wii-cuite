@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AVATARS, FAMILY_LABELS, getAvatar, roomCodeSchema, type AvatarFamily, type PrivateView, type PublicRoom } from '@wii-cuite/shared';
+import { AVATARS, FAMILY_LABELS, MAX_PLAYERS, getAvatar, roomCodeSchema, type AvatarFamily, type PrivateView, type PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
 import { call, getSocket, newActionId } from '../common/socket.ts';
 import { BoardScreen } from './BoardScreen.tsx';
@@ -146,7 +146,7 @@ function ProfileScreen({ code, edit, room, notice, onJoined, onCancel }: {
       if (!r.ok) return setClosed(r.error);
       setTaken(r.takenAvatars);
       if (r.phase !== 'lobby') setClosed('La partie a déjà commencé. Si tu étais inscrit, rouvre le lien depuis le même téléphone.');
-      else if (r.full) setClosed('La partie est complète (6 joueurs maximum).');
+      else if (r.full) setClosed(`La partie est complète (${MAX_PLAYERS} joueurs maximum).`);
       else setClosed(null);
     };
     peek();

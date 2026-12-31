@@ -200,3 +200,9 @@
 .two-dice.others .od { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .two-dice.others .od b { font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .trap-anim *, .fx-pill.relance { animation: none !important; } }
+
+/* Plus de 8 personnes à choisir : trois par ligne, pour limiter le défilement. */
+.give-grid:has(> :nth-child(9)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.give-grid:has(> :nth-child(9)) .give-btn { padding: 6px 2px; font-size: 14px; border-radius: 14px; overflow: hidden; }
+.give-grid:has(> :nth-child(9)) .give-btn .avatar-thumb, .give-grid:has(> :nth-child(9)) .give-btn .avatar-thumb img { width: 48px !important; height: 48px !important; }
+.give-grid:has(> :nth-child(9)) .give-btn > span:last-child { max-width: 100%; overflow-wrap: anywhere; line-height: 1.1; }

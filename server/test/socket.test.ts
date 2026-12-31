@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
-import type { PublicRoom } from '@wii-cuite/shared';
+import { AVATARS, type PublicRoom } from '@wii-cuite/shared';
 import { createApp } from '../src/app.ts';
 
 const PORT = 39123;
@@ -22,14 +22,14 @@ const nextState = (s: Socket, pred: (r: PublicRoom) => boolean) =>
 beforeAll(() => app.listen());
 afterAll(async () => { sockets.forEach((s) => s.close()); await app.close(); });
 
-describe('trajet réel Mac + 6 téléphones (Socket.IO)', () => {
-  it('salle, 7e refusé, reconnexion sans doublon, lancement et ordre au dé', async () => {
+describe('trajet réel Mac + 15 téléphones (Socket.IO)', () => {
+  it('salle, 16e refusé, reconnexion sans doublon, lancement et ordre au dé', async () => {
     const mac = client();
     const created = await call(mac, 'host:create');
     expect(created.ok).toBe(true);
     const code: string = created.code;
 
-    const avatars = ['petit-patron', 'humain-grenouille', 'pigeon-boxeur', 'chat-agent-secret', 'loutre-championne', 'mouton-pdg'];
+    const avatars = AVATARS.slice(0, 15).map((a) => a.id);
     const phones = avatars.map(() => client());
     const joined = [];
     for (const [i, ph] of phones.entries()) {
@@ -37,8 +37,8 @@ describe('trajet réel Mac + 6 téléphones (Socket.IO)', () => {
       expect(r.ok, r.error).toBe(true);
       joined.push(r);
     }
-    const seventh = await call(client(), 'player:join', { code, name: 'Tel 7', avatarId: 'requin-timide' });
-    expect(seventh).toEqual({ ok: false, error: 'La partie est complète (6 joueurs maximum).' });
+    const sixteenth = await call(client(), 'player:join', { code, name: 'Tel 16', avatarId: 'requin-timide' });
+    expect(sixteenth).toEqual({ ok: false, error: 'La partie est complète (15 joueurs maximum).' });
 
     // Le Mac ne peut pas être usurpé avec un mauvais jeton.
     expect((await call(client(), 'host:attach', { code, hostToken: 'x'.repeat(32) })).ok).toBe(false);
@@ -61,7 +61,7 @@ describe('trajet réel Mac + 6 téléphones (Socket.IO)', () => {
     const allReady = nextState(mac, (r) => r.players.every((p) => p.ready));
     for (const ph of phones) expect((await call(ph, 'player:ready', { ready: true })).ok).toBe(true);
     const lobbyState = await allReady;
-    expect(lobbyState.players).toHaveLength(6);
+    expect(lobbyState.players).toHaveLength(15);
     expect(lobbyState.players.every((p) => p.connected)).toBe(true);
 
     const started = nextState(phones[3]!, (r) => r.phase === 'order');
@@ -71,7 +71,7 @@ describe('trajet réel Mac + 6 téléphones (Socket.IO)', () => {
     // Les téléphones lancent jusqu'à ce que l'ordre soit établi (égalités comprises).
     const done = nextState(mac, (r) => r.phase === 'order-done');
     let guard = 0;
-    while (state.phase === 'order' && guard++ < 50) {
+    while (state.phase === 'order' && guard++ < 200) {
       const pending = state.order!.rollers.filter((id) => state.order!.current[id] === undefined);
       const roundNo = state.order!.round;
       const waitNext = nextState(mac, (r) => r.version > state.version);
@@ -83,7 +83,7 @@ describe('trajet réel Mac + 6 téléphones (Socket.IO)', () => {
       state = await waitNext;
     }
     const final = await done;
-    expect(final.order!.result).toHaveLength(6);
+    expect(final.order!.result).toHaveLength(15);
     expect(new Set(final.order!.result)).toEqual(new Set(joined.map((j) => j.playerId)));
     expect(JSON.stringify(final)).not.toContain(joined[0].token);
   }, 20000);

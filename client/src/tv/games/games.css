@@ -96,7 +96,8 @@
 .gs-words { font-size: 1.4em; font-weight: 800; }
 /* Tribunal */
 .gs-trib { display: flex; flex-direction: column; align-items: center; gap: .8em; width: 100%; }
-.gs-prompt { background: #1d1b2e; color: #fff; padding: 1em 1.6em; max-width: 62em; width: 100%; }
+/* .panel en plus : sinon son fond blanc l’emporte et la phrase, blanche aussi, est illisible */
+.panel.gs-prompt { background: #1d1b2e; color: #fff; padding: 1em 1.6em; max-width: 62em; width: 100%; }
 .gs-prompt h2 { font-size: 2.2em; margin: .3em 0; line-height: 1.25; }
 .gs-prompt .gs-kicker { color: #b9b0ff; }
 .gs-blank { text-decoration: none; border-bottom: .12em solid #fff; color: transparent; }
@@ -153,3 +154,29 @@
 .gs-carres { display: flex; gap: .8em; align-items: center; font-weight: 900; font-size: 1.2em; background: #f4f8fc; border-radius: 1em; padding: .5em; animation: gs-pop .4s; }
 .gs-carres.ok { background: #e2f7e8; } .gs-carres.ko { background: #ffe8e8; }
 @media (prefers-reduced-motion: reduce) { .wheel.idle svg, .gs-counter.hot b, .gs-acard, .gs-banner, .gs-ultime, .gs-carres, .gs-ballres { animation: none; } }
+
+/* ---------- Mini-jeux à plus de 8 joueurs ---------- */
+.gs-note { font-style: normal; font-weight: 900; font-size: .9em; } .gs-note.ok { color: var(--q-green); } .gs-note.ko { color: var(--q-red); }
+.crowd .gs-scores { gap: .15em; }
+.crowd .gs-row { padding: .02em .5em; font-size: .92em; }
+.crowd .gs-row .avatar-thumb, .crowd .gs-row .avatar-thumb img { width: 25px !important; height: 25px !important; }
+.crowd .g-end .gs-scores { display: grid; grid-template-columns: 1fr 1fr; gap: .3em 1em; min-width: 38em; }
+.crowd .g-end .gs-scores .gs-kicker { grid-column: 1 / -1; }
+.crowd .gs-faces { gap: .3em .5em; }
+.crowd .gs-faces .avatar-thumb, .crowd .gs-faces .avatar-thumb img { width: 34px !important; height: 34px !important; }
+.crowd .gs-faces span { font-size: .85em; }
+.crowd .gs-answered { gap: .15em .4em; }
+.crowd .gs-answered span { font-size: .85em; }
+.crowd .gs-answered .avatar-thumb, .crowd .gs-answered .avatar-thumb img { width: 24px !important; height: 24px !important; }
+.crowd .gs-who { flex-wrap: wrap; justify-content: flex-end; max-width: 70%; }
+.crowd .gs-group { max-width: 26em; }
+.crowd .gs-order li { font-size: 1.05em; }
+.crowd .panel.gs-prompt { padding: .6em 1.2em; } .crowd .gs-prompt h2 { font-size: 1.7em; }
+.crowd .gs-trib { gap: .5em; }
+.crowd .gs-cards { gap: .5em; max-width: none; }
+.crowd .gs-acard { width: 12.5em; min-height: 5em; font-size: .95em; padding: .45em .7em; }
+.crowd .gs-bets { gap: .15em; } .crowd .gs-betrow { font-size: .88em; padding: .15em .6em; }
+.crowd .gs-tickets { display: grid; grid-template-columns: 1fr 1fr; gap: .1em 1em; font-size: .85em; }
+.crowd .gs-gives { flex-flow: column wrap-reverse; max-height: 75vh; }
+.crowd .gs-gives:has(> :nth-child(5)) .gs-give { padding: .2em .8em; } .crowd .gs-gives:has(> :nth-child(5)) .gs-give small { display: none; }
+.crowd .gs-gives:has(> :nth-child(5)) .avatar-thumb, .crowd .gs-gives:has(> :nth-child(5)) .avatar-thumb img { width: 30px !important; height: 30px !important; }

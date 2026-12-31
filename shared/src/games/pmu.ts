@@ -13,6 +13,7 @@
  */
 import type { PlayingCard } from '../board/autoroute.ts';
 import { fail, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { MAX_PLAYERS } from '../protocol.ts';
 
 export const PMU_STEPS = 7;
 export const PMU_OBSTACLES = 6;
@@ -129,7 +130,7 @@ export const PMU: GameDef<PmuState> = {
     `Obstacle sur une de tes cartes : tu distribues ${PMU_OBSTACLE_AMOUNT}.`,
     `Ton cheval gagne : tu distribues ${PMU_RESULT_AMOUNT}. Sinon tu reçois ${PMU_RESULT_AMOUNT}.`,
   ],
-  min: 2, max: 6,
+  min: 2, max: MAX_PLAYERS,
   start(players, _teams, io) {
     const s: PmuState = {
       players, races: io.opts.pmuRaces, race: 0, phase: 'pick', deadline: null, picks: {}, pile: [], drawn: [], obstacles: [],

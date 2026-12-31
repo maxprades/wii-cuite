@@ -1,6 +1,6 @@
 # 🍹 Wii Cuite
 
-Jeu de plateau d'apéro pour 2 à 6 joueurs. Le **Mac** sert d'écran commun (télé), chaque **téléphone** sert de télécommande, sans application à installer ni compte à créer.
+Jeu de plateau d'apéro pour 2 à 15 joueurs. Le **Mac** sert d'écran commun (télé), chaque **téléphone** sert de télécommande, sans application à installer ni compte à créer.
 
 > État : **jeu complet** — île 3D, cases et mystères, 30 avatars 3D, neuf mini-jeux avec leurs contenus, réglages avant partie. Voir [PLAN.md](PLAN.md) pour le découpage, l'avancement et les limites connues.
 
@@ -48,7 +48,7 @@ Autres solutions possibles : tout service qui expose `http://localhost:3000` en 
 
 1. Le Mac crée la salle et affiche le QR code et un code de 4 lettres.
 2. Chaque téléphone scanne le QR code (ou va sur `/rejoindre` et tape le code), choisit un pseudo et un avatar, puis touche **Je suis prêt**.
-3. Le Mac lance la partie dès que 2 à 6 joueurs sont prêts.
+3. Le Mac lance la partie dès que 2 à 15 joueurs sont prêts.
 4. Chacun lance son dé sur son téléphone ; le Mac montre les dés en 3D. Les ex æquo relancent entre eux jusqu'à établir l'ordre de passage.
 
 Un téléphone rafraîchi ou mis en veille retrouve sa place automatiquement. Un Mac rechargé retrouve sa salle.
@@ -101,11 +101,20 @@ Bouton **⚙️ Réglages** dans le salon du Mac :
 
 Pendant la partie, le Mac ne montre que Pause/Reprendre et Passer ; les réglages reviennent pour une nouvelle partie.
 
+## À plus de 6 joueurs (jusqu'à 15)
+
+Quelques règles s'adaptent toutes seules pour garder du rythme (à 6 joueurs ou moins, rien ne change) :
+- **Carré** : deux paquets de cartes si besoin ; seules les 3 premières annonces comptent à chaque carte ;
+- **99** : deux paquets de cartes ;
+- **Pyramide** : agrandie si elle a moins de cartes que de joueurs ;
+- **Tribunal** : 6 audiences, juges tirés au sort ;
+- **Imposteur** : 15 s par indice, 2 manches au plus de 7 à 10 joueurs, 1 seule à partir de 11.
+
 ## Développement
 
 ```bash
 npm run dev        # serveur (rechargement auto) + client Vite sur http://localhost:5173
-npm test           # tests de règles et test Socket.IO Mac + 6 téléphones
+npm test           # tests de règles et test Socket.IO Mac + 15 téléphones
 npm run typecheck  # vérification TypeScript
 npm run e2e        # navigateurs indépendants : connexion à 6, partie complète sur l'île, moteur commun, cases, mystères, neuf mini-jeux
 ```

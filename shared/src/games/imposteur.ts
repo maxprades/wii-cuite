@@ -1,7 +1,7 @@
 /**
  * L'Imposteur (section 8.8) — Réunion d'espions dans un train de luxe délabré.
  *
- * 3 à 6 humains, aucun bot. Chaque manche : une paire de mots proches, un
+ * 3 humains ou plus, aucun bot. Chaque manche : une paire de mots proches, un
  * imposteur tiré au sort (pas deux fois de suite quand c'est possible) qui
  * reçoit le mot voisin sans étiquette de rôle. Indices à voix haute dans
  * l'ordre affiché, vote secret pour un autre humain, révélation.
@@ -10,11 +10,16 @@
  * sinon il distribue 2. Les mots ne sont jamais publiés avant la révélation.
  */
 import { IMPOSTEUR_PAIRS } from '../content/banks/imposteur.ts';
-import { drawFresh, fail, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { CROWD, drawFresh, fail, shuffle, type GameDef, type GameIO } from './framework.ts';
+import { MAX_PLAYERS } from '../protocol.ts';
 
 export const IMPOSTEUR_AMOUNT = 2;
 const WORD_MS = 9000;
 const CLUE_MS = 25_000;
+/** À plus de 6 joueurs, chacun parle moins longtemps et on joue moins de manches. */
+const CROWD_CLUE_MS = 15_000;
+export const imposteurClueMs = (players: number) => (players > CROWD ? CROWD_CLUE_MS : CLUE_MS);
+export const imposteurRoundsFor = (setting: number, players: number) => (players > 10 ? 1 : players > CROWD ? Math.min(2, setting) : setting);
 const VOTE_MS = 45_000;
 const REVEAL_MS = 5500;
 const RESULT_MS = 7000;
@@ -59,13 +64,13 @@ function startRound(s: ImposteurState, io: GameIO) {
 function startClues(s: ImposteurState, io: GameIO) {
   s.phase = 'clues';
   s.speaker = 0;
-  s.deadline = io.now + CLUE_MS;
+  s.deadline = io.now + imposteurClueMs(s.players.length);
 }
 
 function nextSpeaker(s: ImposteurState, io: GameIO) {
   s.speaker++;
   if (s.speaker >= s.order.length) { s.phase = 'vote'; s.votes = {}; s.deadline = io.now + VOTE_MS; }
-  else s.deadline = io.now + CLUE_MS;
+  else s.deadline = io.now + imposteurClueMs(s.players.length);
 }
 
 /** Les plus désignés (au moins un vote). */
@@ -111,9 +116,9 @@ export const IMPOSTEUR: GameDef<ImposteurState> = {
     'Votez en secret pour démasquer l’imposteur.',
     `Démasqué : il reçoit ${IMPOSTEUR_AMOUNT}. Sinon, il distribue ${IMPOSTEUR_AMOUNT}.`,
   ],
-  min: 3, max: 6, humansOnly: true,
+  min: 3, max: MAX_PLAYERS, humansOnly: true,
   start(players, _teams, io) {
-    const pairs = drawFresh(IMPOSTEUR_PAIRS, io.opts.imposteurRounds, io.seen('imposteur'), io.rng);
+    const pairs = drawFresh(IMPOSTEUR_PAIRS, imposteurRoundsFor(io.opts.imposteurRounds, players.length), io.seen('imposteur'), io.rng);
     const s: ImposteurState = {
       players, rounds: pairs.length, round: 0, pairs, impostor: players[0]!, lastImpostor: null, words: { crowd: '', odd: '' },
       phase: 'word', second: false, order: [], speaker: 0, candidates: [], votes: {}, deadline: null, outcome: null,
@@ -155,7 +160,7 @@ export const IMPOSTEUR: GameDef<ImposteurState> = {
   pub(s) {
     const shownVotes = s.phase === 'reveal' || s.phase === 'result';
     return {
-      phase: s.phase, round: s.round, rounds: s.rounds, deadline: s.deadline, second: s.second,
+      phase: s.phase, round: s.round, rounds: s.rounds, deadline: s.deadline, second: s.second, clueMs: imposteurClueMs(s.players.length),
       order: s.order, speaker: s.speaker, candidates: s.candidates,
       voted: s.players.filter((p) => p in s.votes),
       votes: shownVotes ? s.votes : null,
