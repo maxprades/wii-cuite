@@ -74,7 +74,7 @@ export function PauseBanner({ room, me }: { room: PublicRoom; me: string }) {
     <div className="pause-banner" aria-live="polite">
       {room.pause.manual ? <b>❚❚ Pause</b> : <b>Petite pause</b>}
       {names.length > 0 && <span>{names.length === 1 ? `${names[0]} traite sa fiche` : `${names.join(', ')} traitent leurs fiches`}</span>}
-      {room.pause.manual && names.length === 0 && <span>L’hôte reprendra sur le Mac</span>}
+      {room.pause.manual && names.length === 0 && <span>L’hôte reprendra sur le grand écran</span>}
     </div>
   );
 }

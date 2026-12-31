@@ -42,7 +42,7 @@ export class PhoneSocket extends Emitter implements GameSocket {
       const p: Pending = { msg: { id, event, payload }, sentAt: 0, done };
       this.pending.set(id, p);
       setTimeout(() => {
-        if (this.pending.delete(id)) done({ ok: false, offline: true, error: 'Pas de réponse du Mac. Vérifie le code et que le jeu est bien ouvert sur l’ordinateur.' });
+        if (this.pending.delete(id)) done({ ok: false, offline: true, error: 'Pas de réponse du grand écran. Vérifie le code et que le jeu est bien ouvert sur l’ordinateur.' });
       }, TIMEOUT_MS);
       this.flush(p);
     });

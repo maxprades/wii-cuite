@@ -146,7 +146,7 @@ export function PauseOverlay({ room }: { room: PublicRoom }) {
             <div className="pause-note">Valider ou Passer : même effet sur la partie. Le jeu reprend dès que tout est traité.</div>
           </>
         )}
-        {room.pause.manual && <div className="pause-note">Tout est figé. Touchez « Reprendre » sur le Mac pour continuer.</div>}
+        {room.pause.manual && <div className="pause-note">Tout est figé. Touchez « Reprendre » sur cet ordinateur pour continuer.</div>}
       </div>
     </div>
   );

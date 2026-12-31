@@ -1,6 +1,6 @@
 # 🍹 Wii Cuite
 
-Jeu de plateau d'apéro pour 2 à 15 joueurs. Le **Mac** sert d'écran commun (télé), chaque **téléphone** sert de télécommande, sans application à installer ni compte à créer.
+Jeu de plateau d'apéro pour 2 à 15 joueurs. Un **ordinateur** (PC ou Mac) sert d'écran commun, comme une télé, chaque **téléphone** sert de télécommande, sans application à installer ni compte à créer.
 
 > État : **jeu complet** — île 3D, cases et mystères, 30 avatars 3D, neuf mini-jeux avec leurs contenus, réglages avant partie. Voir [PLAN.md](PLAN.md) pour le découpage, l'avancement et les limites connues.
 
@@ -8,10 +8,10 @@ Jeu de plateau d'apéro pour 2 à 15 joueurs. Le **Mac** sert d'écran commun (t
 
 ### **[Ouvrir le jeu : maxprades.github.io/wii-cuite](https://maxprades.github.io/wii-cuite/)**
 
-1. Ouvre ce lien sur le Mac (Chrome conseillé) et clique **Créer une partie**.
+1. Ouvre ce lien sur n'importe quel ordinateur, PC ou Mac (Chrome, Edge, Safari ou Firefox à jour) et clique **Créer une partie**.
 2. Chacun scanne le QR code avec son téléphone. 4G, 5G, Wi-Fi : peu importe, chacun sur son réseau.
 
-Rien à installer, aucune commande. Garde l'onglet du Mac ouvert et visible pendant la partie : c'est lui qui la fait tourner. S'il est rechargé ou fermé par erreur, rouvre le lien : la partie reprend où elle en était, et les téléphones reviennent seuls.
+Rien à installer, aucune commande. Garde l'onglet de l'ordinateur ouvert et visible pendant la partie : c'est lui qui la fait tourner. S'il est rechargé ou fermé par erreur, rouvre le lien dans le même navigateur : la partie reprend où elle en était, et les téléphones reviennent seuls.
 
 ### Comment ça marche
 
