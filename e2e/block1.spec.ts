@@ -34,7 +34,7 @@ async function join(page: Page, url: string, p: (typeof PLAYERS)[number]) {
 async function playOrder(mac: Page, phones: Page[]) {
   // Chaque téléphone appelé lance son dé, y compris pour les relances d'égalité.
   for (let i = 0; i < 40; i++) {
-    if (await mac.getByText('Ordre de passage').first().isVisible()) break;
+    if (await mac.getByText('Ordre de passage').first().isVisible() || await mac.locator('.board-stage').count()) break;
     for (const ph of phones) {
       const btn = ph.getByRole('button', { name: 'Lancer le dé' });
       if (await btn.isVisible()) {
@@ -112,10 +112,11 @@ test('Mac + 6 téléphones : salle, QR, places libres, reconnexion, prêt, ordre
 
   await playOrder(mac, phones);
   await expect(mac.locator('.order-panel li')).toHaveCount(6);
-  await mac.waitForTimeout(1800);
-  await mac.screenshot({ path: `${SHOTS}/mac-5-ordre.png` });
+  // Le téléphone d'abord : l'écran d'ordre ne dure que quelques secondes, moins qu'une capture 3D du Mac en rendu logiciel.
   await expect(phones[3]!.getByText(/Tu commences|Tu joues en/)).toBeVisible();
   await phones[3]!.screenshot({ path: `${SHOTS}/tel-6-ordre.png` });
+  await mac.waitForTimeout(1800);
+  await mac.screenshot({ path: `${SHOTS}/mac-5-ordre.png` });
 
   // Un nouveau venu ne peut plus entrer après le lancement.
   const late = await phone(browser);
@@ -136,6 +137,8 @@ test('à 2 joueurs, la partie se lance', async ({ browser }) => {
   await a.getByRole('button', { name: /Je suis prêt/ }).click();
   await b.getByRole('button', { name: /Je suis prêt/ }).click();
   await mac.getByRole('button', { name: 'Lancer la partie' }).click();
+  // Attente armée avant les dés : l'écran d'ordre ne reste que 6 s.
+  const order = mac.locator('.order-panel li').nth(1).waitFor({ timeout: 60_000 });
   await playOrder(mac, [a, b]);
-  await expect(mac.locator('.order-panel li')).toHaveCount(2);
+  await order;
 });

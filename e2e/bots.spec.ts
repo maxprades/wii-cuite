@@ -104,7 +104,8 @@ test('deux humains + deux bots, du salon au Quiz', async ({ browser }) => {
       botShot = true;
     }
     // Un humain doit agir (dé, chemin, case) : on passe ; les bots jouent leur tour seuls.
-    if (!botTurn && (await skip.isEnabled())) await skip.dispatchEvent('click');
+    const sheet = /fiche de/.test((await skip.getAttribute('title')) ?? '');
+    if ((!botTurn || sheet) && (await skip.isEnabled())) await skip.dispatchEvent('click');
     await mac.waitForTimeout(500);
   }
   expect(botShot).toBe(true);
@@ -115,7 +116,9 @@ test('deux humains + deux bots, du salon au Quiz', async ({ browser }) => {
       if (await mac.getByText('Quiz des Génies').first().isVisible()) return;
       const botTurn = (await mac.locator('.standings .row.on .bot-tag').count()) > 0;
       if (!botTurn && await demo.isEnabled()) return;
-      if (!botTurn && (await skip.isEnabled())) await skip.dispatchEvent('click');
+      // Un humain peut recevoir une fiche pendant le tour d'un bot : la partie l'attend, on la passe aussi.
+      const sheet = /fiche de/.test((await skip.getAttribute('title')) ?? '');
+      if ((!botTurn || sheet) && (await skip.isEnabled())) await skip.dispatchEvent('click');
       await mac.waitForTimeout(500);
     }
     throw new Error('Jamais revenu au dé d’un humain');

@@ -46,6 +46,16 @@ async function join(page: Page, code: string, name: string, fam: string, av: str
   await page.getByRole('button', { name: /Je suis prêt/ }).click();
 }
 
+/** Appuie 250 ms après le vert, depuis la page : en rendu logiciel, une capture peut durer plus que les 2,5 s du feu. */
+const tapOnGreen = (p: Page) => p.evaluate(() => {
+  const id = setInterval(() => {
+    const pad = document.querySelector('.reflex-pad.go');
+    if (!pad) return;
+    clearInterval(id);
+    setTimeout(() => pad.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), 250);
+  }, 30);
+});
+
 test('pièges, défis, hasard et attributions joués depuis les téléphones', async ({ browser }) => {
   test.setTimeout(420_000);
   const mac = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
@@ -157,12 +167,12 @@ test('pièges, défis, hasard et attributions joués depuis les téléphones', a
   await land('defi:reflexe');
   ph = await active();
   await expect(ph.locator('.reflex-pad.wait')).toBeVisible({ timeout: 10_000 });
+  await tapOnGreen(ph);
+  // Attente armée avant les captures, qui durent parfois plus que l'affichage du résultat.
+  const reflexWon = ph.locator('.fx-phone.result.win').waitFor({ timeout: 20_000 }).then(() => ph.screenshot({ path: `${SHOTS}/tel-4-reflexe-resultat.png` }));
   await ph.screenshot({ path: `${SHOTS}/tel-3-reflexe-attente.png` });
   await mac.screenshot({ path: `${SHOTS}/mac-4-reflexe.png` });
-  await ph.locator('.reflex-pad.go').waitFor({ timeout: 10_000 });
-  await ph.locator('.reflex-pad').dispatchEvent('pointerdown');
-  await expect(mac.locator('.fx-verdict')).toBeVisible();
-  await ph.screenshot({ path: `${SHOTS}/tel-4-reflexe-resultat.png` });
+  await reflexWon;
   await waitRoll();
 
   // 4. Roulette : le joueur lance, le Mac fait tourner la roue ; une distribution ouvre le choix par avatar.
@@ -252,7 +262,7 @@ test('pièges, défis, hasard et attributions joués depuis les téléphones', a
   ph = await active();
   await expect(ph.locator('.answer-btn')).toHaveCount(4, { timeout: 10_000 });
   await expect(skipBtn).toContainText('défi passé');
-  await skipBtn.click();
+  await skipBtn.dispatchEvent('click');
   await expect(mac.locator('.fx-verdict.skip')).toBeVisible();
   await expect(mac.locator('.pause-veil')).toHaveCount(0);
   await waitRoll();

@@ -41,7 +41,7 @@ function NonView({ room, view, now }: TvGameProps) {
           <div className="gs-loser">
             <b>{nameOf(room, v.loser.id)} {v.loser.illegal ? 'a dépassé 99' : 'n’a plus de sortie'} !</b>
             <div className="g-row">{v.loser.hand.map((c, i) => <PlayingCardView key={i} card={c} size={48} />)}</div>
-            <span>{v.loser.id.startsWith('bot:') ? 'Le bot est éliminé, la partie continue.' : `Carte la plus faible : il reçoit ${v.loser.penalty}.`}</span>
+            <span>{v.loser.id.startsWith('bot:') ? 'Le bot est éliminé, la partie continue.' : `Carte la plus faible : reçoit ${v.loser.penalty}.`}</span>
           </div>
         )}
         <Faces room={room} ids={v.players} dim={(id) => !v.alive.includes(id)} mood={(id) => (v.loser?.id === id ? 'sad' : v.current === id ? 'happy' : 'still')} />
