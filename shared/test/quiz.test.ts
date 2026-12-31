@@ -39,16 +39,20 @@ describe('Quiz', () => {
     expect(new Set(h.s.questions.map((q) => q.id)).size).toBe(10);
   });
 
-  it('la question maison tombe à coup sûr au premier Quiz et ne revient pas ensuite', () => {
+  it('les questions maison tombent à coup sûr au premier Quiz et ne reviennent pas ensuite', () => {
+    const answers = { 'maison-tina': 'Oui, trop hâte !', 'maison-208': '29 (fait par Alex)' };
     for (const seed of [1, 2, 3, 4, 5]) {
       const h = harness(QUIZ, ['a', 'b'], {}, seed);
-      const mine = h.s.questions.filter((q) => q.id === 'maison-tina');
-      expect(mine).toHaveLength(1);
-      expect(mine[0]!.choices[mine[0]!.correct]).toBe('Oui, trop hâte !');
+      expect(h.s.questions).toHaveLength(10);
+      for (const [id, good] of Object.entries(answers)) {
+        const mine = h.s.questions.filter((q) => q.id === id);
+        expect(mine).toHaveLength(1);
+        expect(mine[0]!.choices[mine[0]!.correct]).toBe(good);
+      }
       for (let i = 0; i < 6; i++) {
         const again = QUIZ.start(['a', 'b'], null, h.io());
         expect(again.questions).toHaveLength(10);
-        expect(again.questions.map((q) => q.id)).not.toContain('maison-tina');
+        expect(again.questions.some((q) => q.id.startsWith('maison-'))).toBe(false);
       }
     }
   });
