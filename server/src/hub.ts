@@ -328,11 +328,12 @@ export function createHub(registry: RoomRegistry) {
 
   return {
     connect,
-    /** Rattrape une échéance dépassée (minuteries ralenties par le navigateur quand l'onglet est caché). */
+    /** Arme les salles restaurées et rattrape une échéance dépassée (minuteries ralenties par le navigateur quand l'onglet est caché). */
     wake() {
       for (const room of registry.all()) {
         const due = room.nextDeadline();
         if (due !== null && due <= Date.now()) fire(room);
+        else if (due !== null && !timers.has(room.code)) arm(room); // salle restaurée après coup
       }
     },
     stop() {

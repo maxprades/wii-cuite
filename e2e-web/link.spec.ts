@@ -79,13 +79,24 @@ test('un lien ouvert sur le Mac, le QR scanné : la partie se joue sans serveur'
   const state = () => mac.evaluate(() => { const s = JSON.parse(localStorage.getItem('wii-cuite:partie')!); return { phase: s.phase, step: s.board?.step, turn: s.board?.turn, version: s.version }; });
   await expect(async () => { await pass.dispatchEvent('click', undefined, { timeout: 500 }).catch(() => {}); expect((await state()).step).toBe('roll'); }).toPass({ timeout: 40_000 });
 
-  // Le jeu rouvert par le lien dans un autre onglet : il reprend la partie, l'ancien s'efface.
+  // Rechargé en pleine partie : elle continue sans repasser par la page de garde.
+  await mac.reload();
+  await expect(mac.getByRole('button', { name: /Pause/ })).toBeVisible();
+
+  // Le jeu rouvert par le lien dans un autre onglet : page de garde, partie figée, l'ancien s'efface.
   const old = mac;
   mac = await macCtx.newPage();
   mac.on('pageerror', (e) => errors.push(`mac2 ${e.message}`));
   await mac.goto(base);
   await expect(old.getByText('ouvert dans un autre onglet')).toBeVisible();
   await old.close();
+  await expect(mac.getByRole('button', { name: 'Créer une partie' })).toBeVisible();
+  const frozen = await mac.evaluate(() => localStorage.getItem('wii-cuite:partie'));
+  await mac.waitForTimeout(1500);
+  expect(await mac.evaluate(() => localStorage.getItem('wii-cuite:partie'))).toBe(frozen);
+  await mac.screenshot({ path: `${SHOTS}/mac-garde.png` });
+  await click(mac.getByRole('button', { name: /Reprendre la partie en cours/ }));
+  await expect(mac.getByRole('button', { name: /Pause/ })).toBeVisible();
   expect((await state()).phase).toBe('board');
 
   // Les téléphones se raccrochent seuls et la partie avance.
@@ -115,6 +126,13 @@ test('un lien ouvert sur le Mac, le QR scanné : la partie se joue sans serveur'
   await a.getByRole('button', { name: 'Continuer' }).click();
   await profile(a, 'Max', 'Le Tonton en Claquettes');
   await expect(mac.getByText('Prêt !')).toHaveCount(1);
+
+  // Un salon jamais lancé : le lien ramène à la page de garde, la salle reste accessible.
+  await mac.goto('about:blank');
+  await mac.goto(base);
+  await expect(mac.getByRole('button', { name: 'Créer une partie' })).toBeVisible();
+  await click(mac.getByRole('button', { name: `Retourner à la salle (${next})` }));
+  await expect(mac.locator('.slot.panel')).toHaveCount(1);
   expect(errors).toEqual([]);
   console.log(`relais : ${relay.published} messages, ${Math.round(relay.bytes / 1024)} Ko`);
 });
