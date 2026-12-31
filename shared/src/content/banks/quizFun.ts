@@ -76,3 +76,6 @@ export const QUIZ_FUN: QuizEntry[] = [
   e('f-micro-onde', 'sciences', 1, 'Comment a-t-on découvert le principe du four à micro-ondes ?', 'Une barre chocolatée a fondu dans une poche', ['En faisant cuire un œuf au soleil', 'Un chat s’est réchauffé sur un radar', 'En visant une pizza au laser'], 'L’ingénieur Percy Spencer travaillait près d’un radar.', 'Four_à_micro-ondes'),
   e('f-velcro', 'sciences', 1, 'De quoi s’est inspiré l’inventeur du Velcro ?', 'Des fleurs de bardane accrochées à son chien', ['D’une toile d’araignée', 'D’un pull qui gratte', 'Des ventouses de pieuvre'], 'L’ingénieur suisse George de Mestral les a observées au microscope.', 'Velcro'),
 ];
+
+/** Question maison de Maxime : elle tombe toujours pendant le premier Quiz de la soirée. */
+export const QUIZ_OPENER: QuizEntry = e('maison-tina', 'quotidien', 1, 'Est-ce que vous avez hâte de voir Tina mi-janvier ?', 'Oui, trop hâte !', ['Non, j’ai piscine', 'C’est qui, Tina ?', 'Seulement si elle ramène l’apéro'], 'Il n’y avait qu’une seule bonne réponse. Tina, on t’attend !', 'https://maxprades.github.io/wii-cuite/');

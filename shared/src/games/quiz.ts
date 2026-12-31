@@ -12,7 +12,7 @@
  * Équipes : chacun répond ; score d'équipe = moyenne des scores cumulés de
  * ses membres. Les attributions restent individuelles.
  */
-import { QUIZ_EASY_BANK, QUIZ_FUN_BANK, type QuizCat } from '../content/banks/quiz.ts';
+import { QUIZ_EASY_BANK, QUIZ_FUN_BANK, QUIZ_OPENER, type QuizCat } from '../content/banks/quiz.ts';
 import { drawFresh, fail, shuffle, type GameDef, type GameIO } from './framework.ts';
 import { MAX_PLAYERS } from '../protocol.ts';
 
@@ -89,7 +89,12 @@ export const QUIZ: GameDef<QuizState> = {
     const seen = io.seen('quiz');
     const funLeft = QUIZ_FUN_BANK.filter((x) => !seen.includes(x.id)).length;
     const bank = funLeft >= io.opts.quizQuestions ? QUIZ_FUN_BANK : [...QUIZ_FUN_BANK, ...QUIZ_EASY_BANK];
-    const picked = drawFresh(bank, io.opts.quizQuestions, seen, io.rng);
+    // La question maison tombe à coup sûr pendant le premier Quiz de la soirée, puis ne revient plus.
+    const first = !seen.includes(QUIZ_OPENER.id);
+    const picked = drawFresh(bank, io.opts.quizQuestions - (first ? 1 : 0), seen, io.rng);
+    if (first) picked.splice(io.rng.int(0, picked.length + 1), 0, QUIZ_OPENER);
+    else if (seen.includes(QUIZ_OPENER.id)) seen.splice(seen.indexOf(QUIZ_OPENER.id), 1);
+    seen.push(QUIZ_OPENER.id); // remise en fin de liste : drawFresh oublie les plus anciennes
     const questions = picked.map((x) => {
       const order = shuffle([0, 1, 2, 3], io.rng);
       const all = [x.a, ...x.wrong];
