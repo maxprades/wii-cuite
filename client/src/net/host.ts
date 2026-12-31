@@ -2,9 +2,9 @@ import { createHub, type HubConn } from '@wii-cuite/server/src/hub.ts';
 import { RoomRegistry, type RoomSaver, type RoomSnapshot } from '@wii-cuite/server/src/room.ts';
 import { cryptoRng } from '@wii-cuite/server/src/rng.ts';
 import { openChannel, type Channel } from './channel.ts';
+import { SAVE_KEY } from './saved.ts';
 import { BEAT_MS, Emitter, SILENCE_MS, type GameSocket, type Reply } from './types.ts';
 
-const SAVE_KEY = 'wii-cuite:partie';
 
 export interface HostOptions {
   relays: string[];
@@ -34,7 +34,7 @@ interface Phone {
 /**
  * Le Mac fait tourner la partie dans sa page. Lui-même appelle les règles
  * directement ; les téléphones passent par le canal de la salle.
- * La partie est enregistrée dans le navigateur : recharger la page la reprend.
+ * La partie est enregistrée dans le navigateur ; `host:attach` la reprend.
  */
 export class HostSocket extends Emitter implements GameSocket {
   readonly connected = true;
@@ -47,6 +47,8 @@ export class HostSocket extends Emitter implements GameSocket {
   private state: Sent = { n: 0, payload: null, at: 0 };
   private stateSource: unknown = null;
   private n = 0;
+  /** La partie enregistrée reste figée tant que l'écran ne l'a pas reprise (page de garde affichée). */
+  private restored = false;
   private stopped = false;
   private wasUp = true;
   private timer: ReturnType<typeof setInterval>;
@@ -59,7 +61,6 @@ export class HostSocket extends Emitter implements GameSocket {
       loadAll: () => { const s = this.load(); return s ? [s] : []; },
     };
     this.registry = new RoomRegistry(cryptoRng, { demo: o.demo ?? false }, saver);
-    this.registry.restore();
     this.hub = createHub(this.registry);
     this.local = this.hub.connect('mac', (event, payload) => this.fire(event, freeze(payload)));
     this.timer = setInterval(() => this.housekeeping(), BEAT_MS);
@@ -76,8 +77,10 @@ export class HostSocket extends Emitter implements GameSocket {
 
   async request(event: string, payload: unknown): Promise<Reply> {
     if (this.stopped) return { ok: false, error: 'La partie continue dans un autre onglet.' };
+    if (event === 'host:attach' && !this.restored) { this.restored = true; this.registry.restore(); this.hub.wake(); }
     const r = this.local.handle(event, payload);
     if (r.ok && event === 'host:create') {
+      this.restored = true;
       // Une page = une salle : la précédente s'arrête.
       for (const room of this.registry.all()) if (room.code !== r.code) this.registry.remove(room.code);
       await this.listen(r.code as string);

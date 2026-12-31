@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MAX_PLAYERS, MIN_PLAYERS, type PublicRoom } from '@wii-cuite/shared';
 import { call, getSocket } from '../common/socket.ts';
+import { savedGame } from '../net/saved.ts';
 import { Lobby } from './Lobby.tsx';
 import { OrderStage } from './OrderStage.tsx';
 import { BoardStage } from './board/BoardStage.tsx';
@@ -19,9 +20,27 @@ function loadHost(): HostSession | null {
   try { return JSON.parse(localStorage.getItem(HOST_KEY) ?? 'null'); } catch { return null; }
 }
 
+/**
+ * Ouvrir le lien montre toujours la page de garde, avec un bouton pour reprendre
+ * la salle précédente. Seule exception : recharger la page en pleine partie la
+ * reprend aussitôt, pour ne pas couper le jeu.
+ */
+function opening(): { session: HostSession | null; previous: (HostSession & { started: boolean }) | null } {
+  const host = loadHost();
+  if (!host) return { session: null, previous: null };
+  const save = savedGame(localStorage);
+  const known = save?.code === host.code ? save : null;
+  const started = known?.started ?? true;
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  if (started && nav?.type === 'reload') return { session: host, previous: null };
+  // Une salle où personne n'est entré n'a rien à reprendre.
+  return { session: null, previous: known && !started && !known.players ? null : { ...host, started } };
+}
+
 export default function TvApp() {
-  // Un Mac rechargé reprend automatiquement sa salle (jeton d'administration local).
-  const [session, setSession] = useState<HostSession | null>(loadHost);
+  const [open] = useState(opening);
+  const [session, setSession] = useState<HostSession | null>(open.session);
+  const [previous, setPrevious] = useState(open.previous);
   const [room, setRoom] = useState<PublicRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(true);
@@ -60,7 +79,15 @@ export default function TvApp() {
     setRoom(null);
     const sess = { code: r.code, hostToken: r.hostToken };
     localStorage.setItem(HOST_KEY, JSON.stringify(sess));
+    setPrevious(null);
     setSession(sess);
+  };
+
+  const resume = () => {
+    if (!previous) return;
+    setError(null);
+    setSession({ code: previous.code, hostToken: previous.hostToken });
+    setPrevious(null);
   };
 
   /** Partie arrêtée : on oublie la salle et on revient à la page d'accueil. */
@@ -89,6 +116,11 @@ export default function TvApp() {
             <br />
             <div className="tag">Le jeu de plateau de l’apéro · {MIN_PLAYERS} à {MAX_PLAYERS} joueurs</div>
             <button className="btn primary" onClick={create}>Créer une partie</button>
+            {previous && (
+              <div><button className="btn sun small resume" onClick={resume}>
+                {previous.started ? 'Reprendre la partie en cours' : 'Retourner à la salle'} ({previous.code})
+              </button></div>
+            )}
             {error && <p className="net-warning" style={{ marginTop: '1em' }}>{error}</p>}
             <br />
             <Countdown />
