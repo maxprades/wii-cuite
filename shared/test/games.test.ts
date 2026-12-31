@@ -49,6 +49,19 @@ describe('Règles affichées', () => {
   });
 });
 
+describe('Premier mini-jeu de la partie', () => {
+  const draw = (recentGames: string[], seen: Record<string, string[]>, seed: number) => {
+    const host = { order: P(3), turn: 1, game: null as any, recentGames: recentGames as any, seen, deadline: null };
+    startGameSlot(host, 0, { ...seeded(seed), opts: DEFAULT_GAME_OPTIONS });
+    return gamePublic(host.game)!.id;
+  };
+  it('c’est toujours le Quiz, puis le hasard reprend', () => {
+    const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
+    expect(new Set(seeds.map((x) => draw([], {}, x)))).toEqual(new Set(['quiz']));
+    expect(new Set(seeds.map((x) => draw(['quiz'], { quiz: ['x'] }, x))).size).toBeGreaterThan(3);
+  });
+});
+
 describe('À 15 joueurs', () => {
   it('tous les jeux acceptent 15 joueurs', () => {
     for (const id of GAME_IDS) expect(GAMES[id]!.max, id).toBe(MAX_PLAYERS);

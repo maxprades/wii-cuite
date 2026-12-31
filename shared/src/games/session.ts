@@ -70,7 +70,9 @@ export function startGameSlot(s: GameHost, now: number, rng: Dice): boolean {
   const opts = rng.opts ?? DEFAULT_GAME_OPTIONS;
   const pool = availableGames(s.order, opts.enabled);
   if (!pool.length) return false;
-  const id = weightedPick(pool, selectionWeights(pool, s.recentGames), rng);
+  // Le premier mini-jeu de la partie est toujours le Quiz (demande de Maxime : ses questions maison doivent tomber).
+  const first = !s.recentGames.length && !s.seen.quiz?.length && pool.includes('quiz');
+  const id = first ? 'quiz' : weightedPick(pool, selectionWeights(pool, s.recentGames), rng);
   const def = GAMES[id]!;
   const players = gamePlayers(def, s.order);
   const teamMode = !!def.teamable && opts.teams && players.length >= 3 && rng.int(0, 2) === 1;
