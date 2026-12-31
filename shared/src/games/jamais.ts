@@ -8,7 +8,7 @@
  * reçoit 2. Groupe vide : rien, pas de relance. Un passage ne place dans
  * aucun groupe. Pas de vote accusatoire ni de pénalité de passage.
  */
-import { JAMAIS_BANK, JAMAIS_HARD_BANK } from '../content/banks/jamais.ts';
+import { JAMAIS_BANK, JAMAIS_HARD_BANK, JAMAIS_HOUSE } from '../content/banks/jamais.ts';
 import { drawFresh, fail, type GameDef, type GameIO } from './framework.ts';
 import { MAX_PLAYERS } from '../protocol.ts';
 
@@ -80,7 +80,14 @@ export const JAMAIS: GameDef<JamaisState> = {
     const seen = io.seen('jamais');
     const hardLeft = JAMAIS_HARD_BANK.filter((x) => !seen.includes(x.id)).length;
     const bank = hardLeft >= io.opts.statements ? JAMAIS_HARD_BANK : [...JAMAIS_HARD_BANK, ...JAMAIS_BANK];
-    const items = drawFresh(bank, io.opts.statements, seen, io.rng).map((x) => ({ id: x.id, text: x.text }));
+    const due = !seen.includes(JAMAIS_HOUSE.id);
+    const picked = drawFresh(bank, io.opts.statements, seen, io.rng);
+    // La phrase maison prend une place au hasard si le tirage l'a oubliée ; la phrase remplacée reste à jouer.
+    if (due && !picked.includes(JAMAIS_HOUSE)) {
+      const [out] = picked.splice(io.rng.int(0, picked.length), 1, JAMAIS_HOUSE);
+      seen.splice(seen.indexOf(out!.id), 1, JAMAIS_HOUSE.id);
+    }
+    const items = picked.map((x) => ({ id: x.id, text: x.text }));
     const s: JamaisState = { players, items, i: 0, phase: 'vote', deadline: null, votes: {}, target: null, wheel: [], slice: null };
     open(s, io);
     return s;
