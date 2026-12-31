@@ -1,7 +1,7 @@
 import type { AvatarAnim } from '../../common/avatar3d/Avatar3D.tsx';
 import { PlayingCardView } from '../../common/effectUi.tsx';
 import { nameOf } from '../../common/gameNet.ts';
-import { defaultCast, GameTimer, ScoreBoard, TeamsLine, type TvGameDef, type TvGameProps } from './GameStage.tsx';
+import { defaultCast, GameTimer, ScoreBoard, type TvGameDef, type TvGameProps } from './GameStage.tsx';
 import { Faces } from './widgets.tsx';
 
 type Card = { rank: number; suit: number };
@@ -96,14 +96,13 @@ function PyrView({ room, game, view, now }: TvGameProps) {
         ))}
       </div>
       <div className="panel gs-side">
-        <div className="gs-qhead"><span className="gs-kicker">{v.phase === 'done' ? 'Pyramide terminée' : `Au tour de ${nameOf(room, v.active)}`}</span>{v.phase === 'choose' && <GameTimer now={now} until={v.deadline} total={45_000} />}</div>
+        <div className="gs-qhead"><span className="gs-kicker">{v.phase === 'done' ? 'Pyramide terminée' : `Au tour de ${nameOf(room, v.active)}${v.activeTeam === null ? '' : ` · équipe ${v.activeTeam === 0 ? 'Soleil' : 'Lune'}`}`}</span>{v.phase === 'choose' && <GameTimer now={now} until={v.deadline} total={45_000} />}</div>
         <div className="gs-cumul"><small>Cumul</small><b>{v.cumul}</b></div>
         {v.last && v.phase === 'reveal' && (
           <div className={`gs-pyrlast ${v.last.ok === false ? 'ko' : v.last.ok ? 'ok' : ''}`}>
             {v.last.guess === null ? `${nameOf(room, v.last.by)} absent : carte retournée sans annonce.` : v.last.ok ? `${nameOf(room, v.last.by)} annonce ${v.last.guess} : juste ! Cumul ${v.last.amount}.` : `${nameOf(room, v.last.by)} annonce ${v.last.guess} : raté ! ${game.mode === 'equipes' ? 'L’équipe reçoit' : 'Reçoit'} ${v.last.amount}.`}
           </div>
         )}
-        {game.mode === 'equipes' && game.teams ? <TeamsLine room={room} teams={game.teams} /> : <ScoreBoard room={room} scores={v.taken} unit="reçu(s)" title="Reçu pendant la Pyramide" />}
       </div>
     </div>
   );

@@ -68,7 +68,7 @@ export class SocketPhone {
 
   private async effect(e: any, turn: number, mine: boolean) {
     const fx = (act: unknown) => this.call('player:effect', { actionId: action(), turn, act });
-    if (e.phase === 'give') { if (e.giver === this.id) await fx({ type: 'give', to: this.other() }); return; }
+    if (e.phase === 'give') { if ((e.giver ?? e.player) === this.id) await fx({ type: 'give', to: this.other() }); return; }
     if (e.phase !== 'play' && e.phase !== 'wait') return;
     const m = e.mystery;
     if (m) {

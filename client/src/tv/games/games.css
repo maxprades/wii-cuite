@@ -128,6 +128,8 @@
 .gs-tickets .ok { color: #1e9e55; } .gs-tickets .ko { opacity: .6; }
 /* Cartes : 99, Pyramide, Carré */
 .gs-99, .gs-pyr, .gs-carre { display: grid; grid-template-columns: auto minmax(0, 24em); gap: 1.4em; align-items: start; justify-content: center; width: 100%; }
+.gs-pyr { grid-template-columns: auto minmax(0, 18em); } /* le classement n’apparaît qu’à la fin : le décor respire */
+.gs-pyr .gs-side { padding: .7em; gap: .5em; } .gs-pyr .gs-qhead { flex-wrap: wrap; gap: .3em 1em; }
 .gs-counter { padding: .8em 2.4em; text-align: center; position: relative; min-width: 14em; }
 .gs-counter small { font-weight: 900; text-transform: uppercase; letter-spacing: .15em; color: #5d6d82; }
 .gs-counter b { display: block; font-size: 8em; line-height: 1; font-variant-numeric: tabular-nums; color: #22a6b3; }
