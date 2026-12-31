@@ -29,7 +29,7 @@
 .slot { background: #fff; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em; padding: 1em; text-align: center; min-height: 0; }
 .slot.empty { background: rgba(255,255,255,.25); border: 4px dashed rgba(255,255,255,.7); box-shadow: none; color: #fff; font-weight: 800; }
 .slot.empty .n { font-size: 3em; opacity: .7; }
-.slot .name { font-size: 1.6em; font-weight: 900; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot .name { flex: none; font-size: 1.6em; font-weight: 900; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot .avname { font-size: .9em; color: #6a7a90; font-weight: 700; }
 .slot .state { margin-top: .3em; padding: .25em .9em; border-radius: 999px; font-weight: 900; font-size: 1em; background: #eef2f6; color: #6a7a90; }
 .slot .state.ready { background: #2fb456; color: #fff; }

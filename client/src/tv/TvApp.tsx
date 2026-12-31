@@ -6,7 +6,10 @@ import { OrderStage } from './OrderStage.tsx';
 import { BoardStage } from './board/BoardStage.tsx';
 import { GameControls, PauseOverlay } from './GameControls.tsx';
 import { useTvSounds } from './useTvSounds.ts';
+import { Logo } from '../common/Brand.tsx';
+import { Bubbly, Cheers, Countdown, FestiveSky, Garland, Midnight, Wisecrack } from './Reveillon.tsx';
 import './tv.css';
+import './reveillon.css';
 
 const HOST_KEY = 'wii-cuite:host';
 
@@ -71,26 +74,37 @@ export default function TvApp() {
   if (session && !room) return <div className="tv"><div className="tv-home"><div className="tag">Connexion à la salle {session.code}…</div></div></div>;
   if (!session || !room) {
     return (
-      <div className="tv">
+      <div className="tv fete">
         <Clouds />
+        <FestiveSky />
+        <Garland />
+        <Bubbly />
+        <Cheers />
         <div className="tv-home">
           <div>
-            <div className="logo"><span className="w">Wii</span><span className="c">Cuite</span></div>
+            <Logo />
+            <br />
             <div className="tag">Le jeu de plateau de l’apéro · {MIN_PLAYERS} à {MAX_PLAYERS} joueurs</div>
             <button className="btn primary" onClick={create}>Créer une partie</button>
             {error && <p className="net-warning" style={{ marginTop: '1em' }}>{error}</p>}
+            <br />
+            <Countdown />
+            <Wisecrack />
           </div>
         </div>
+        <Midnight />
       </div>
     );
   }
 
   return (
-    <div className="tv">
+    <div className={`tv ${room.phase === 'lobby' ? 'fete' : ''}`}>
       {!connected && <div className="conn-lost">Connexion Internet perdue… la partie reprend dès son retour</div>}
       {room.phase === 'lobby' ? (
         <>
           <Clouds />
+          <FestiveSky />
+          <Garland />
           <Lobby room={room} onNewGame={create} />
         </>
       ) : room.phase === 'board' && room.board ? (
@@ -100,6 +114,8 @@ export default function TvApp() {
       )}
       {room.phase !== 'lobby' && <PauseOverlay room={room} />}
       <GameControls room={room} />
+      {room.phase !== 'lobby' && <div className="rv-corner"><Logo /><Countdown /></div>}
+      <Midnight />
     </div>
   );
 }

@@ -262,8 +262,38 @@ function Baleine({ m }: { m: MutableRefObject<Motion> }) {
   );
 }
 
-export type CritterId = 'crabe' | 'mouette' | 'canard' | 'baleine' | 'singe' | 'paresseux' | 'momie' | 'poule' | 'chevre';
+/** Renne du réveillon : il zigzague, s'arrête, hoquette et repart avec sa chope. */
+function Renne({ m }: { m: MutableRefObject<Motion> }) {
+  const g = ref3(), hic = ref3();
+  const bubble = useMemo(() => label('HIC !', '#ffffff', '#c2410c'), []);
+  useFrame(() => {
+    const { t, stopped } = m.current;
+    const hop = stopped ? Math.max(0, Math.sin(t * 6)) ** 6 : 0;
+    if (g.current) { g.current.position.set(Math.sin(t * 2.2) * 0.35, hop * 0.3, 0); g.current.rotation.set(0, stopped ? 0 : Math.cos(t * 2.2) * 0.35, Math.sin(t * 2.6) * 0.16); }
+    if (hic.current) hic.current.visible = stopped;
+  });
+  return (
+    <G gref={g}>
+      <Sph p={[0, 0.95, 0]} s={[0.36, 0.36, 0.62]} c="#a5673a" shadow />
+      <Legs m={m} x={0.19} z={0.36} h={0.75} w={0.07} c="#8a5230" rate={7} />
+      <Cyl p={[0, 1.3, 0.55]} r={[0.5, 0, 0]} s={[0.15, 0.6, 0.15]} c="#a5673a" />
+      <Ring p={[0, 1.28, 0.55]} r={[2, 0, 0]} s={[0.19, 0.19, 0.8]} c="#e02b3c" />
+      <Sph p={[0, 1.65, 0.78]} s={[0.25, 0.25, 0.34]} c="#a5673a" shadow />
+      <Sph p={[0, 1.6, 1.12]} s={0.13} c="#ff2b2b" k="glow" />
+      <Eyes y={1.78} z={0.98} x={0.12} />
+      {[-1, 1].map((d) => <G key={d}><Cyl p={[d * 0.24, 2.1, 0.65]} r={[0, 0, d * -0.45]} s={[0.035, 0.6, 0.035]} c="#e8cfa0" /><Cyl p={[d * 0.36, 2.12, 0.65]} r={[0, 0, d * -1.2]} s={[0.03, 0.32, 0.03]} c="#e8cfa0" /><Sph p={[d * 0.31, 1.78, 0.68]} s={[0.15, 0.06, 0.08]} c="#8a5230" /></G>)}
+      <G p={[0, 1.83, 0.66]}><Cone p={[0, 0.26, 0]} s={[0.19, 0.5, 0.19]} c="#e02b3c" /><Sph p={[0, 0.54, 0]} s={0.08} c="#ffffff" /></G>
+      <Sph p={[0, 1.1, -0.62]} s={0.1} c="#ffffff" />
+      {/* Tonnelet autour du cou */}
+      <Cyl p={[0, 0.98, 0.78]} r={[0, 0, Math.PI / 2]} s={[0.15, 0.36, 0.15]} c="#c98a3d" />
+      <G gref={hic}><sprite position={[0, 2.95, 0.6]} scale={[1.2, 0.45, 1]}><spriteMaterial map={bubble} /></sprite></G>
+    </G>
+  );
+}
+
+export type CritterId = 'renne' | 'crabe' | 'mouette' | 'canard' | 'baleine' | 'singe' | 'paresseux' | 'momie' | 'poule' | 'chevre';
 export const CRITTERS: Record<CritterId, Species> = {
+  renne: { zones: ['plage', 'jungle', 'ruines'], terrain: 'sol', speed: 2.6, scale: 1, stop: 2.4, Body: Renne },
   crabe: { zones: ['plage'], terrain: 'sol', speed: 3.4, scale: 1.15, Body: CrabeTong },
   mouette: { zones: ['plage', 'jungle'], terrain: 'vol', speed: 4.2, scale: 1.15, Body: MouetteFrite },
   canard: { zones: ['plage'], terrain: 'mer', speed: 2.2, scale: 0.95, Body: CanardRequin },

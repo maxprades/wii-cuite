@@ -19,10 +19,10 @@ const GameStage = lazy(() => import('../games/GameStage.tsx'));
 
 /** Annonce de la case d'arrivée, avant son effet. */
 const TILE_HINTS: Record<TileKind, string> = {
-  depart: 'Retour au départ… courage !',
-  normal: 'Rien à signaler, on souffle un peu.',
+  depart: 'Retour au départ, comme tonton à chaque réveillon. Courage !',
+  normal: 'Rien à signaler. Profites-en pour reprendre un toast au tarama.',
   minijeu: 'Roulette des mini-jeux : arrive avec les mini-jeux.',
-  piege: 'Attention, ça va secouer !',
+  piege: 'Attention, ça va secouer comme une bouteille de mousseux !',
   defi: 'Un défi express sur ton téléphone. Réussi = rien ; raté = 2.',
   hasard: 'Dé, enveloppes ou roulette : le hasard décide.',
   attribution: 'On tire une carte…',
