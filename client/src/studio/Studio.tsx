@@ -12,7 +12,7 @@ import { Universe } from '../tv/games/universes.tsx';
  * - /studio?a=<id>&thumb=1 : portrait seul sur fond transparent, utilisé pour
  *   fabriquer les vignettes PNG des téléphones (scripts/thumbs.mjs).
  * - /studio?animal=<id>&case=<n>[&p=0.5][&moque=1] : un animal de passage, figé, vu comme en jeu.
- * - /studio?jeu=<id>[&n=4] : le décor d'un mini-jeu, sans les panneaux.
+ * - /studio?jeu=<id>[&n=4][&level=0..1][&event=1] : le décor d'un mini-jeu, sans les panneaux.
  */
 export default function Studio() {
   const q = new URLSearchParams(window.location.search);
@@ -64,7 +64,7 @@ export default function Studio() {
     const cast = AVATARS.slice(0, Number(q.get('n') ?? 4)).map((av) => ({ id: av.id, avatarId: av.id, anim: 'idle' as const }));
     return (
       <div style={{ width: '100vw', height: '100vh' }}>
-        <Canvas shadows dpr={1} camera={{ position: [0, 6, 17], fov: 42 }} onCreated={({ camera }) => camera.lookAt(0, 3.2, -4)}><Universe id={jeu} cast={cast} /></Canvas>
+        <Canvas shadows dpr={1} camera={{ position: jeu === 'pmu' ? [0, 9, 17] : [0, 6, 17], fov: 42 }} onCreated={({ camera }) => camera.lookAt(0, 3.2, -4)}><Universe id={jeu} cast={cast} fx={{ level: Number(q.get('level') ?? 0), event: q.has('event') }} /></Canvas>
       </div>
     );
   }

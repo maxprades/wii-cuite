@@ -51,6 +51,7 @@ function JamaisView({ room, view, now }: TvGameProps) {
 
 export const JAMAIS_TV: TvGameDef = {
   View: JamaisView,
+  fx: (v: JamaisView) => ({ level: v.phase === 'spin' ? 1 : 0, event: v.phase === 'result' }),
   End: ({ game }) => <div className="panel g-end"><div className="gs-kicker">Confessions terminées</div><h2>Le karaoké ferme ses portes : ce qui a été dit au {game.title} reste au {game.title}.</h2></div>,
   cast: (p) => {
     const v = p.view as JamaisView;
@@ -161,6 +162,7 @@ function TribView({ room, view, now }: TvGameProps) {
 
 export const TRIBUNAL_TV: TvGameDef = {
   View: TribView,
+  fx: (v: TribView) => ({ level: 0, event: v.verdict !== null }),
   End: ({ room, view }) => (
     <div className="panel g-end"><div className="gs-kicker">La cour se retire</div><h2>Palmarès du mauvais goût</h2><ScoreBoard room={room} scores={(view as TribView).scores} unit="victoire(s)" /></div>
   ),

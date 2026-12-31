@@ -53,6 +53,7 @@ function NonView({ room, view, now }: TvGameProps) {
 
 export const NONANTE_TV: TvGameDef = {
   View: NonView,
+  fx: (v: NonView) => ({ level: Math.min(1, v.total / 99), event: v.phase === 'lost' }),
   End: ({ room, view }) => {
     const v = view as NonView;
     return <div className="panel g-end"><div className="gs-kicker">Surchauffe !</div><h2>{v.loser ? `${nameOf(room, v.loser.id)} a fait sauter les plombs de la centrale (${v.loser.penalty}).` : 'La centrale a tenu le coup.'}</h2></div>;
@@ -110,6 +111,7 @@ function PyrView({ room, game, view, now }: TvGameProps) {
 
 export const PYRAMIDE_TV: TvGameDef = {
   View: PyrView,
+  fx: (v: PyrView) => ({ level: 0, event: v.phase === 'reveal' && v.last?.ok === false }),
   End: ({ room, view }) => <div className="panel g-end"><div className="gs-kicker">Le sphinx ricane</div><h2>Les momies rangent la pyramide. Les moins maudits :</h2><ScoreBoard room={room} scores={fewest((view as PyrView).taken)} unit="" title="Classement (moins reçu = mieux)" /></div>,
   cast: (p) => {
     const v = p.view as PyrView;
@@ -174,6 +176,7 @@ function CarView({ room, view, now }: TvGameProps) {
 
 export const CARRE_TV: TvGameDef = {
   View: CarView,
+  fx: (v: CarView) => ({ level: 0, event: v.phase === 'result' && v.result?.verdict === 'menteur' }),
   End: ({ room, view }) => <div className="panel g-end"><div className="gs-kicker">Les portes battantes claquent</div><h2>Fin du Carré : les tricheurs les plus discrets</h2><ScoreBoard room={room} scores={fewest((view as CarView).taken)} unit="" title="Classement (moins reçu = mieux)" /></div>,
   cast: (p) => {
     const v = p.view as CarView;
