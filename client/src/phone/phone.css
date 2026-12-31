@@ -1,6 +1,7 @@
 .phone { min-height: 100%; background: radial-gradient(130% 70% at 50% 0%, #c6eeff 0%, #7fd3ff 40%, #2aa7e0 100%); padding: max(env(safe-area-inset-top), 14px) 14px max(env(safe-area-inset-bottom), 18px); font-size: 17px; }
 .phone .screen { display: flex; flex-direction: column; gap: 14px; max-width: 480px; margin: 0 auto; }
-.phone .brand { font-size: 34px; align-self: center; margin: 6px 0 2px; }
+.phone .brand { font-size: 34px; align-self: center; margin: 10px 0 4px; }
+.phone .brand .edition { font-size: 15px; }
 .phone .card { background: rgba(255,255,255,.95); border-radius: 22px; padding: 16px; border: 3px solid #fff; box-shadow: 0 5px 0 rgba(10,70,120,.22), 0 10px 24px rgba(0,0,0,.12); }
 .phone h1 { margin: 0 0 4px; font-size: 24px; font-weight: 900; text-align: center; }
 .phone .muted { color: #5d6d82; font-weight: 700; }

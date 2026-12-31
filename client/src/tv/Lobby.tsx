@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { getAvatar, type PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
+import { Logo } from '../common/Brand.tsx';
 import { joinUrl } from '../common/links.ts';
 import { call, newActionId } from '../common/socket.ts';
 import { CROWDED } from './playerColors.ts';
@@ -47,7 +48,7 @@ export function Lobby({ room, onNewGame }: { room: PublicRoom; onNewGame: () => 
   return (
     <div className="lobby">
       <header>
-        <div className="logo"><span className="w">Wii</span><span className="c">Cuite</span></div>
+        <Logo />
         <div className="hint">Scanne le QR code avec ton téléphone pour rejoindre <button className="btn ghost small" onClick={onNewGame}>Nouvelle salle</button></div>
       </header>
 

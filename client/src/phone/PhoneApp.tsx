@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AVATARS, FAMILY_LABELS, MAX_PLAYERS, getAvatar, roomCodeSchema, type AvatarFamily, type PrivateView, type PublicRoom } from '@wii-cuite/shared';
+import { Logo } from '../common/Brand.tsx';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
 import { codeFromUrl, joinUrl } from '../common/links.ts';
 import { call, getSocket, newActionId } from '../common/socket.ts';
@@ -93,7 +94,7 @@ export default function PhoneApp() {
 }
 
 function Brand() {
-  return <div className="logo brand"><span className="w">Wii</span><span className="c">Cuite</span></div>;
+  return <Logo className="brand" />;
 }
 
 function CodeScreen({ onCode }: { onCode: (c: string) => void }) {

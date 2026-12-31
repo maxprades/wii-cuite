@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BOARD, type PublicBoard, type PublicPlayer } from '@wii-cuite/shared';
 import { Island, occlusion, reduceMotion } from './Island.tsx';
 import { Tiles, tilePos } from './Tiles.tsx';
+import { Fireworks } from './ReveillonProps.tsx';
 import { Critters } from './Critters.tsx';
 import { Avatar3D, type AvatarAnim } from '../../common/avatar3d/Avatar3D.tsx';
 import { dieQuaternion, makeDieFaces } from '../textures.ts';
@@ -270,6 +271,8 @@ export function BoardScene({ live, players, colors, anchor }: {
       ))}
       <BoardDie live={live} />
       <Critters live={live} />
+      {b.step === 'intro' && <Fireworks center={[0, 15, 0]} spread={17} size={7} />}
+      {b.step === 'victory' && <Fireworks center={[tilePos(BOARD.finish).x, tilePos(BOARD.finish).y + 1, tilePos(BOARD.finish).z]} spread={7} size={2.4} />}
     </>
   );
 }

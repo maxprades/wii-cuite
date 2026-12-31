@@ -39,6 +39,20 @@ describe('Quiz', () => {
     expect(new Set(h.s.questions.map((q) => q.id)).size).toBe(10);
   });
 
+  it('la question maison tombe à coup sûr au premier Quiz et ne revient pas ensuite', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const h = harness(QUIZ, ['a', 'b'], {}, seed);
+      const mine = h.s.questions.filter((q) => q.id === 'maison-tina');
+      expect(mine).toHaveLength(1);
+      expect(mine[0]!.choices[mine[0]!.correct]).toBe('Oui, trop hâte !');
+      for (let i = 0; i < 6; i++) {
+        const again = QUIZ.start(['a', 'b'], null, h.io());
+        expect(again.questions).toHaveLength(10);
+        expect(again.questions.map((q) => q.id)).not.toContain('maison-tina');
+      }
+    }
+  });
+
   it('aucune bonne réponse n’est publiée avant la révélation', () => {
     const h = harness(QUIZ, ['a', 'b']);
     h.step();

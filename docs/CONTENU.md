@@ -17,6 +17,7 @@ Toutes les banques sont des fichiers TypeScript dans `shared/src/content/banks/`
 | Banque | Fichier | Volume | Minimum demandé | Identifiants |
 |---|---|---:|---:|---|
 | Quiz de culture générale | `quizA.ts` (histoire, géographie), `quizB.ts` (sciences, arts), `quizC.ts` (sport, culture pop, vie courante) | 253 | 250 | lisibles, ex. `h-bastille` |
+| Question maison, toujours tirée pendant le premier Quiz | `quizFun.ts` (`QUIZ_OPENER`) | 1 | — | `maison-tina` |
 | J'ai déjà / Je n'ai jamais | `jamais.ts` | 251 | 250 | `j001`… (ordre du fichier) |
 | Imposteur (paires de mots proches) | `imposteur.ts` | 185 | 150 | `w001`… |
 | Tribunal du mauvais goût : phrases à compléter | `tribunalPrompts.ts` | 105 | 100 | `tq001`… |

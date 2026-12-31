@@ -3,7 +3,9 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BOARD, TIERS } from '@wii-cuite/shared';
-import { DECOR, Palm, edgeRadius, freeSpot, rand, reduceMotion, toXZ, useOccluderFade } from './Island.tsx';
+import { DECOR, Palm, edgeRadius, freeSpot, rand, reduceMotion, thetaOf, toXZ, useOccluderFade } from './Island.tsx';
+import { lavaTheta } from './Passages.tsx';
+import { PartyHat, ReveillonProps, SantaHat } from './ReveillonProps.tsx';
 
 /**
  * Accessoires de l'île : vie de plage, petits détails de jungle, ruines et
@@ -25,6 +27,9 @@ function occupied() {
   return taken;
 }
 
+/** Emplacements du bric-à-brac du réveillon (captures). */
+export const feteLayout = () => (layout ??= computeLayout()).fete;
+
 /** Décor et accessoires posés sur l'île (les animaux de passage les contournent). */
 export const obstacles = () => { layout ??= computeLayout(); return occupied(); };
 
@@ -44,6 +49,13 @@ function place(seed: number, count: number, k: number, rMin: number, rMax: numbe
     out.push({ x, y, z, s: 0.8 + r() * 0.4, rot: r() * Math.PI * 2 });
   }
   if (keep) for (const o of out) busy.push({ x: o.x, z: o.z, y: o.y, c: gap * 0.5 });
+  return out;
+}
+
+/** Comme `place`, en retentant avec d'autres tirages quand l'île est déjà bien remplie. */
+function insist(seed: number, count: number, k: number, rMin: number, rMax: number, clear: number, gap: number): Spot[] {
+  const out: Spot[] = [];
+  for (let i = 0; i < 40 && out.length < count; i++) out.push(...place(seed + i * 101, count - out.length, k, rMin, rMax, clear, gap));
   return out;
 }
 
@@ -88,6 +100,18 @@ function computeLayout() {
     // Autour de l'île
     islets: [toXZ(40, 46), toXZ(150, 52), toXZ(255, 44)].map(([x, z], i) => ({ x, z, s: [1, 1.3, 0.8][i]! })),
     clouds: Array.from({ length: 9 }, (_, i) => ({ th: i * 40 + r() * 20, rr: 75 + r() * 30, y: 18 + r() * 10, s: 1.6 + r() * 1.4 })),
+    // Réveillon : placé en dernier, le décor d'origine ne bouge pas.
+    fete: {
+      caravan: insist(601, 1, 0, 21.8, 25.6, 2.2, 2.6)[0],
+      champagne: [...insist(603, 2, 0, 21.6, 25.6, 1.5, 2), ...insist(605, 1, 2, 10.6, 14, 1.5, 2)],
+      snowmen: insist(677, 2, 0, 21.6, 25.4, 1.6, 2),
+      bbq: insist(609, 2, 0, 21.6, 25.2, 1.6, 2),
+      throne: insist(625, 1, 3, 5.4, 9.4, 1.3, 1.2)[0],
+      kegs: [...insist(621, 2, 1, 15.4, 19.8, 1.35, 1.4), ...insist(623, 1, 2, 10.6, 14, 1.35, 1.4)],
+      flamingos: [...insist(611, 4, 0, 21.4, 25.8, 1.4, 1.6), ...insist(613, 2, 1, 15.6, 19.6, 1.3, 1.4)],
+      gnomes: [...insist(615, 4, 1, 15.4, 19.8, 1.25, 1.2), ...insist(617, 2, 2, 10.6, 14, 1.25, 1.2), ...insist(619, 1, 3, 5.4, 9.4, 1.25, 1.2)],
+      empties: place(627, 16, 0, 21, 26.2, 1.1, 1, false),
+    },
   };
 }
 
@@ -284,6 +308,7 @@ function Crab({ x, y, z, rot }: Spot) {
             <mesh position={[sd * 0.08, 0.33, 0.155]}><sphereGeometry args={[0.022, 6, 5]} /><meshStandardMaterial color="#111" /></mesh>
           </group>
         ))}
+        <SantaHat p={[0, 0.34, -0.02]} s={0.15} />
       </group>
     </group>
   );
@@ -320,6 +345,7 @@ function Totem({ x, y, z, s, rot }: Spot) {
       ))}
       {/* ailes du haut */}
       <mesh position={[0, 2.55, 0]} castShadow><boxGeometry args={[1.8, 0.18, 0.4]} /><meshStandardMaterial color="#e76f51" flatShading /></mesh>
+      <SantaHat p={[0, 2.68, 0]} s={0.42} />
     </group>
   );
 }
@@ -381,6 +407,7 @@ function StoneHead({ x, y, z, s }: Spot) {
       <mesh position={[0, 1.15, 0.58]} rotation={[0.3, 0, 0]}><boxGeometry args={[0.25, 0.6, 0.25]} /><meshStandardMaterial color="#9b917b" /></mesh>
       <mesh position={[0, 0.65, 0.51]}><boxGeometry args={[0.55, 0.1, 0.05]} /><meshStandardMaterial color="#5c5547" /></mesh>
       <mesh position={[0.2, 2.35, 0.1]} scale={[1, 0.4, 1]}><sphereGeometry args={[0.4, 8, 6]} /><meshStandardMaterial color="#5aa845" flatShading /></mesh>
+      <PartyHat p={[-0.15, 2.3, 0.1]} s={0.42} r={[0, 0, 0.18]} />
     </group>
   );
 }
@@ -519,7 +546,8 @@ export function Props({ bark }: { bark: THREE.Texture }) {
       flowers: L.flowers.map((p) => ({ x: p.x, y: p.y + 0.15 + 0.15 * p.s, z: p.z, s: 0.12 + p.s * 0.04, color: pick(FLOWER_COLORS, p.rot) })),
       tufts: [...L.tufts, ...L.beachTufts.map((p) => ({ ...p, beach: true })), ...L.ruinTufts].map((p) => ({ x: p.x, y: p.y + 0.18 * p.s, z: p.z, s: [p.s * 0.7, p.s, p.s * 0.7] as [number, number, number], ry: p.rot, color: 'beach' in p ? '#8fbf4a' : pick(['#2f9e44', '#3cb44b', '#56c25a'], p.rot) })),
       blocks: L.blocks.map((p) => ({ x: p.x, y: p.y + 0.22 * p.s, z: p.z, s: [p.s * 0.9, p.s * 0.45, p.s * 0.6] as [number, number, number], ry: p.rot, rz: Math.sin(p.rot * 3) * 0.08, color: pick(['#d8cdb4', '#cbbf9f', '#bfb293'], p.rot) })),
-      crystals: L.crystals.flatMap((p) => [0, 1, 2].map((k) => ({ x: p.x + Math.sin(p.rot + k * 2.1) * 0.3, y: p.y + 0.4, z: p.z + Math.cos(p.rot + k * 2.1) * 0.3, s: [0.22, 0.8 + k * 0.25, 0.22] as [number, number, number], rx: Math.sin(p.rot + k) * 0.35, rz: Math.cos(p.rot + k * 2) * 0.35, ry: p.rot }))),
+      // Jamais dans la coulée de lave.
+      crystals: L.crystals.filter((p) => Math.abs(((thetaOf(p.x, p.z) - lavaTheta() + 540) % 360) - 180) > 14).flatMap((p) => [0, 1, 2].map((k) => ({ x: p.x + Math.sin(p.rot + k * 2.1) * 0.3, y: p.y + 0.4, z: p.z + Math.cos(p.rot + k * 2.1) * 0.3, s: [0.22, 0.8 + k * 0.25, 0.22] as [number, number, number], rx: Math.sin(p.rot + k) * 0.35, rz: Math.cos(p.rot + k * 2) * 0.35, ry: p.rot }))),
     };
   }, [L]);
 
@@ -558,6 +586,7 @@ export function Props({ bark }: { bark: THREE.Texture }) {
       <Sailboat />
       <Gulls />
       <Clouds list={L.clouds} />
+      <ReveillonProps L={L.fete} />
     </group>
   );
 }

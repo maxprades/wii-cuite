@@ -315,7 +315,7 @@ function Temple() {
 
 /** Cratère fumant sur la terrasse du volcan. */
 function Crater() {
-  const [x, z] = toXZ(334, 7.6);
+  const [x, z] = toXZ(334, 7.15);
   const y = TIERS[3]!.y;
   const smoke = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -331,11 +331,11 @@ function Crater() {
   return (
     <group position={[x, y, z]}>
       <mesh position={[0, 1.6, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.5, 3.1, 3.4, 12, 1, true]} />
+        <cylinderGeometry args={[1.35, 2.4, 3.4, 14, 1, true]} />
         <meshStandardMaterial color="#5a4640" flatShading roughness={1} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[0, 3.0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[1.45, 12]} />
+        <circleGeometry args={[1.38, 14]} />
         <meshStandardMaterial color="#ff7a1a" emissive="#ff4500" emissiveIntensity={1.3} />
       </mesh>
       <pointLight position={[0, 4, 0]} color="#ff6a00" intensity={30} distance={12} />
