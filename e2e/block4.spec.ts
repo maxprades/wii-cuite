@@ -262,8 +262,11 @@ test('pièges, défis, hasard et attributions joués depuis les téléphones', a
   ph = await active();
   await expect(ph.locator('.answer-btn')).toHaveCount(4, { timeout: 10_000 });
   await expect(skipBtn).toContainText('défi passé');
+  // Passer se réarme 0,7 s après chaque étape ; l'attente du verdict est armée avant l'appui.
+  await expect(skipBtn).toBeEnabled();
+  const skipped = ph.locator('.fx-phone.result.skip').waitFor({ timeout: 20_000 });
   await skipBtn.dispatchEvent('click');
-  await expect(mac.locator('.fx-verdict.skip')).toBeVisible();
+  await skipped;
   await expect(mac.locator('.pause-veil')).toHaveCount(0);
   await waitRoll();
 
