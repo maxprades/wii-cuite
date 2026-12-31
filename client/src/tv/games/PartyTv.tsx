@@ -155,7 +155,7 @@ function TribView({ room, view, now }: TvGameProps) {
         </div>
       )}
       {v.phase === 'judge' && <div className="panel gs-banner">{nameOf(room, v.judge)} délibère sur son téléphone…</div>}
-      {v.verdict && <div className="panel gs-banner">{v.verdict.winner ? `Coupable de mauvais goût : ${nameOf(room, v.verdict.winner.author)} ! Il distribue 2.` : 'Le juge s’est endormi : affaire classée.'}</div>}
+      {v.verdict && <div className="panel gs-banner">{v.verdict.winner ? `Coupable de mauvais goût : ${nameOf(room, v.verdict.winner.author)}, qui distribue 2 !` : 'Le juge s’est endormi : affaire classée.'}</div>}
     </div>
   );
 }

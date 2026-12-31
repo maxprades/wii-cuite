@@ -46,6 +46,16 @@ async function join(page: Page, code: string, name: string, fam: string, av: str
   await page.getByRole('button', { name: /Je suis prêt/ }).click();
 }
 
+/** Appuie 250 ms après le vert, depuis la page : en rendu logiciel, une capture peut durer plus que les 2,5 s du feu. */
+const tapOnGreen = (p: Page) => p.evaluate(() => {
+  const id = setInterval(() => {
+    const pad = document.querySelector('.reflex-pad.go');
+    if (!pad) return;
+    clearInterval(id);
+    setTimeout(() => pad.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), 250);
+  }, 30);
+});
+
 test('Autoroute et mystères joués depuis les téléphones', async ({ browser }) => {
   test.setTimeout(600_000);
   const mac = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
@@ -155,10 +165,10 @@ test('Autoroute et mystères joués depuis les téléphones', async ({ browser }
   await mac.screenshot({ path: `${SHOTS}/mac-4-mystere-intro.png` });
   await max.screenshot({ path: `${SHOTS}/tel-2-mystere-intro.png` });
   await expect(max.locator('.reflex-pad.buzzer')).toBeVisible({ timeout: 15_000 });
+  for (const p of [lea, tom, max]) await tapOnGreen(p);
+  const star = mac.locator('.mys-p.star').first().waitFor({ timeout: 20_000 });
   await mac.screenshot({ path: `${SHOTS}/mac-5-buzzer.png` });
-  for (const p of phones) await p.locator('.reflex-pad.buzzer.go').waitFor({ timeout: 10_000 });
-  for (const p of [lea, tom, max]) await p.locator('.reflex-pad').dispatchEvent('pointerdown');
-  await expect(mac.locator('.mys-p.star')).toBeVisible({ timeout: 10_000 });
+  await star;
   await mac.screenshot({ path: `${SHOTS}/mac-6-buzzer-resultat.png` });
   await waitRoll();
 
