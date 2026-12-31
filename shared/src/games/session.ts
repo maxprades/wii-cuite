@@ -5,7 +5,7 @@
  */
 import type { BoardOut, Dice } from '../board/effects.ts';
 import {
-  DEFAULT_GAME_OPTIONS, GameRuleError, giveTargets, isBot, makeTeams, pick, selectionWeights, shiftTimes, weightedPick,
+  DEFAULT_GAME_OPTIONS, GameRuleError, giveTargets, isBot, makeTeams, pick, rulesOf, selectionWeights, shiftTimes, weightedPick,
   type GameDef, type GameId, type GameIO, type Give,
 } from './framework.ts';
 import { GAMES } from './registry.ts';
@@ -22,6 +22,8 @@ export interface GameSlot {
   deadline: number | null;
   /** Préfixe des résolutions (plafond des fiches). */
   key: string;
+  /** Règles affichées, avec les réglages de la partie (absentes d'une ancienne sauvegarde). */
+  rules?: string[];
   /** Introduction raccourcie si le jeu a déjà été présenté. */
   seenBefore: boolean;
   /** État complet du jeu, secrets compris : jamais publié tel quel. */
@@ -74,7 +76,7 @@ export function startGameSlot(s: GameHost, now: number, rng: Dice): boolean {
   const teamMode = !!def.teamable && opts.teams && players.length >= 3 && rng.int(0, 2) === 1;
   s.game = {
     id, phase: 'select', pool, mode: teamMode ? 'equipes' : 'solo', teams: teamMode ? makeTeams(players, rng) : null,
-    deadline: now + ms(rng, SLOT_TIMING.selectMs), key: `g${s.turn}`, seenBefore: s.recentGames.includes(id),
+    deadline: now + ms(rng, SLOT_TIMING.selectMs), key: `g${s.turn}`, rules: rulesOf(def, opts), seenBefore: s.recentGames.includes(id),
     state: null, gives: [], giveSinceAt: null, seq: 0,
   };
   s.deadline = s.game.deadline;
@@ -250,7 +252,7 @@ export function gamePublic(g: GameSlot | null) {
   const def = GAMES[g.id]!;
   return {
     id: g.id, phase: g.phase, pool: g.pool, mode: g.mode, teams: g.teams, deadline: g.deadline, seenBefore: g.seenBefore,
-    title: def.title, universe: def.universe, rules: def.rules,
+    title: def.title, universe: def.universe, rules: g.rules ?? rulesOf(def, DEFAULT_GAME_OPTIONS),
     gives: g.gives.map(({ id, giver, amount, reason, untilAt }) => ({ id, giver, amount, reason, untilAt })),
     view: (g.phase === 'play' || g.phase === 'end') && g.state != null ? def.pub(g.state) : null,
   };

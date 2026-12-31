@@ -101,7 +101,8 @@ export interface GameDef<S = any> {
   title: string;
   /** Univers et accroche, affichés pendant l'introduction. */
   universe: string;
-  rules: string[];
+  /** Règles affichées ; une fonction quand le texte dépend des réglages. */
+  rules: string[] | ((opts: GameOptions) => string[]);
   /** Humains requis. */
   min: number;
   max: number;
@@ -121,6 +122,8 @@ export interface GameDef<S = any> {
   pub(s: S): unknown;
   priv(s: S, playerId: string): unknown;
 }
+
+export const rulesOf = (def: GameDef, opts: GameOptions): string[] => (typeof def.rules === 'function' ? def.rules(opts) : def.rules);
 
 export class GameRuleError extends Error {}
 export const fail = (msg: string): never => { throw new GameRuleError(msg); };

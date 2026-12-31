@@ -136,8 +136,8 @@ export const ROULETTE: GameDef<RouletteState> = {
   id: 'roulette',
   title: 'Roulette du Casino Bling',
   universe: 'Casino bling-bling de pacotille : velours, dorures excessives et croupier muet prétentieux.',
-  rules: [
-    'Cinq lancers. À chaque lancer, mise 1 à 3 jetons au total, répartis comme tu veux.',
+  rules: (opts) => [
+    `${opts.rouletteSpins} lancer${opts.rouletteSpins > 1 ? 's' : ''}. À chaque lancer, mise 1 à 3 jetons au total, répartis comme tu veux.`,
     'Pari gagnant : tu distribues ta mise + ton gain (1 sur rouge qui gagne = 2).',
     'Mise perdue : tu reçois ce que tu as perdu. Le zéro fait perdre les chances simples.',
   ],
