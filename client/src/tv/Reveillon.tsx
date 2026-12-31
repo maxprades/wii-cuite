@@ -109,7 +109,7 @@ const WISECRACKS = [
   'Ce soir, le dress code c’est paillettes en haut, claquettes en bas.',
   'Tonton a dit « juste un petit fond ». Il parlait de la bouteille.',
   'Les huîtres, c’est vivant. Tonton, à cette heure-ci, on vérifie.',
-  'Résolution 2027 : arrêter les résolutions.',
+  'Résolution 2027 : arrêter les résolutions bidons.',
   'Un verre d’eau entre deux coupes, et demain tu te souviendras de ta victoire.',
   'Celui qui lance « Les Lacs du Connemara » avant minuit range la table.',
   'Ce soir, personne ne conduit : même le dé roule mieux que vous.',
