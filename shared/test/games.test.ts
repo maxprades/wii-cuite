@@ -49,6 +49,19 @@ describe('Règles affichées', () => {
   });
 });
 
+describe('J’ai déjà : phrase maison', () => {
+  it('tombe une seule fois dans la première manche, puis pas dans les suivantes', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const h = harness(JAMAIS, P(3), {}, seed);
+      const frogs = (s: typeof h.s) => s.items.filter((x) => x.text.includes('grenouille')).length;
+      expect(h.s.items).toHaveLength(10);
+      expect(new Set(h.s.items.map((x) => x.id)).size).toBe(10);
+      expect(frogs(h.s)).toBe(1);
+      for (let i = 0; i < 5; i++) expect(frogs(JAMAIS.start(P(3), null, h.io()))).toBe(0);
+    }
+  });
+});
+
 describe('Premier mini-jeu de la partie', () => {
   const draw = (recentGames: string[], seen: Record<string, string[]>, seed: number) => {
     const host = { order: P(3), turn: 1, game: null as any, recentGames: recentGames as any, seen, deadline: null };

@@ -365,6 +365,11 @@ const HARD: string[] = [
   'J’ai déjà couché avec deux personnes de la même famille.',
   'J’ai déjà couché avec deux personnes du même groupe d’amis.',
   'J’ai déjà eu un faible pour un prof ou un patron, et je l’ai montré.',
+  // Phrase maison (demande de Maxime) : voir JAMAIS_HOUSE.
+  'J’ai déjà fait la grenouille au pied de ma copine en pleine insomnie.',
 ];
 
 export const JAMAIS_HARD_BANK: readonly JamaisEntry[] = HARD.map((text, i) => ({ id: `h${String(i + 1).padStart(3, '0')}`, text }));
+
+/** Phrase maison : tombe à coup sûr dans la première manche de la partie. */
+export const JAMAIS_HOUSE: JamaisEntry = JAMAIS_HARD_BANK.find((x) => x.text.includes('la grenouille'))!;
