@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AVATARS, FAMILY_LABELS, MAX_PLAYERS, getAvatar, roomCodeSchema, type AvatarFamily, type PrivateView, type PublicRoom } from '@wii-cuite/shared';
 import { AvatarThumb } from '../common/AvatarThumb.tsx';
+import { codeFromUrl, joinUrl } from '../common/links.ts';
 import { call, getSocket, newActionId } from '../common/socket.ts';
 import { BoardScreen } from './BoardScreen.tsx';
 import { PauseBanner, SheetPanel } from './SheetPanel.tsx';
@@ -8,15 +9,10 @@ import './phone.css';
 
 const tokenKey = (code: string) => `wii-cuite:player:${code}`;
 
-function codeFromPath(): string | null {
-  const m = window.location.pathname.match(/^\/j\/([A-Za-z]{4})/);
-  return m ? m[1]!.toUpperCase() : null;
-}
-
 type Screen = 'code' | 'profile' | 'room' | 'removed';
 
 export default function PhoneApp() {
-  const [code, setCode] = useState<string | null>(codeFromPath);
+  const [code, setCode] = useState<string | null>(codeFromUrl);
   const [screen, setScreen] = useState<Screen>(code ? 'profile' : 'code');
   const [me, setMe] = useState<string | null>(null);
   const [room, setRoom] = useState<PublicRoom | null>(null);
@@ -51,14 +47,15 @@ export default function PhoneApp() {
     if (!token) return;
     const r = await call<{ playerId: string }>('player:resume', { code, token });
     if (r.ok) { setMe(r.playerId); setScreen('room'); }
-    else { localStorage.removeItem(tokenKey(code)); setMe(null); setScreen('profile'); setNotice(r.error); }
+    // Le Mac n'a pas répondu : on garde sa place, la reprise se refera à la reconnexion.
+    else if (!r.offline) { localStorage.removeItem(tokenKey(code)); setMe(null); setScreen('profile'); setNotice(r.error); }
   }, [code]);
 
   useEffect(() => {
     const s = getSocket();
     s.on('connect', resume);
     if (s.connected) resume();
-    const onVisible = () => { if (document.visibilityState === 'visible' && !s.connected) s.connect(); };
+    const onVisible = () => { if (document.visibilityState === 'visible') s.connect(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { s.off('connect', resume); document.removeEventListener('visibilitychange', onVisible); };
   }, [resume]);
@@ -71,7 +68,7 @@ export default function PhoneApp() {
       {!online && <div className="offline">Connexion perdue… on se reconnecte</div>}
       {screen === 'room' && room && meP && room.phase !== 'lobby' && <PauseBanner room={room} me={meP.id} />}
       {screen === 'room' && meP && mySheets.length > 0 && <SheetPanel sheets={mySheets} offset={priv!.offset} />}
-      {screen === 'code' && <CodeScreen onCode={(c) => { setCode(c); window.history.replaceState(null, '', `/j/${c}`); setScreen('profile'); }} />}
+      {screen === 'code' && <CodeScreen onCode={(c) => { setCode(c); window.history.replaceState(null, '', joinUrl(c)); setScreen('profile'); }} />}
       {screen === 'profile' && code && (
         <ProfileScreen code={code} notice={notice} onJoined={(id) => { setMe(id); setNotice(null); setScreen('room'); }} />
       )}
