@@ -157,7 +157,7 @@ export class HostSocket extends Emitter implements GameSocket {
     if (m.t !== 'hi' || m.serial !== p.serial) return;
     const got = (m.got ?? {}) as Record<string, number>;
     for (const [event, s] of [['room:state', this.state] as const, ...p.last]) {
-      if (s.n <= (got[event] ?? 0) || Date.now() - Math.max(s.at, p.resent.get(event) ?? 0) < 1500) continue;
+      if (s.n <= (got[event] ?? 0) || Date.now() - Math.max(s.at, p.resent.get(event) ?? 0) < 800) continue;
       p.resent.set(event, Date.now());
       this.channel?.send(cid, { t: 'ev', event, n: s.n, payload: s.payload });
     }
