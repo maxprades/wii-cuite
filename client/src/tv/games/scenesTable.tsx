@@ -58,7 +58,7 @@ function EgyptSky() {
     <>
       <mesh position={[0, 14, -62]}><planeGeometry args={[130, 46]} /><meshBasicMaterial map={sky} fog={false} /></mesh>
       {/* Soleil à lunettes noires */}
-      <G p={[-17, 16.3, -46]}>
+      <G p={[-30, 15.2, -46]}>
         <group ref={rays}>{Array.from({ length: 12 }, (_, i) => <G key={i} r={[0, 0, (i * Math.PI) / 6]}><mesh position={[0, 4.4, -0.3]}><coneGeometry args={[0.55, 1.7, 3]} /><meshBasicMaterial color="#ffd23f" fog={false} /></mesh></G>)}</group>
         <mesh><circleGeometry args={[3.1, 32]} /><meshBasicMaterial color="#ffe566" fog={false} /></mesh>
         {[-1.15, 1.15].map((x) => <mesh key={x} position={[x, 0.55, 0.1]} scale={[1, 0.75, 1]}><circleGeometry args={[0.95, 20]} /><meshBasicMaterial color="#1d1b2e" fog={false} /></mesh>)}
